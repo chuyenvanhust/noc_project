@@ -1,33 +1,50 @@
 """Chạy tất cả mô hình x nhiều seed trên CÙNG split, tổng hợp mean ± std.
 Kết quả: benchmark/results/benchmark.csv và benchmark_summary.csv"""
-import sys, pathlib
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
-
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
 import importlib
-import pandas as pd
-from noc.utils.io import load_config, ROOT
+import pathlib
+import sys
 
-MODELS = ["mlp", "cnn1d", "rnn", "hybrid"]      # TODO: bỏ 'hybrid' nếu không làm
-BASELINES = ["mac", "rf", "xgboost"]            # TODO: nối vào kết quả từ 05_train_baselines
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "scripts"))
+
+import pandas as pd
+from noc.utils import io
+
+MODELS = ["mlp", "cnn1d", "rnn", "hybrid"]
+BASELINES = ["mac", "rf", "xgboost"]
 
 
 def main():
-    cfg = load_config()
+    cfg = io.load_config()
+    seeds = [int(s) for s in cfg["seeds"]]
+
+    # 1. Baselines (MAC, RF, XGBoost)
+    baselines_mod = importlib.import_module("05_train_baselines")
+    base_df = baselines_mod.run_baselines(cfg, seeds=seeds, save_artifacts=True)
+    rows = base_df.to_dict(orient="records")
+
+    # 2. Deep Learning models
     train_dl = importlib.import_module("06_train_dl")
-    rows = []
     for m in MODELS:
-        for seed in cfg["seeds"]:
-            res = train_dl.run(m, seed, cfg)   # TODO: dict {accuracy, macro_f1, ece, ...}
-            rows.append({"model": m, "seed": seed, **{k: v for k, v in res.items() if isinstance(v, float)}})
-    # TODO: thêm baseline (MAC không phụ thuộc seed; RF/XGB lặp theo seed)
+        for seed in seeds:
+            res = train_dl.run(m, seed, cfg)
+            rows.append(
+                {
+                    "model": m,
+                    "seed": seed,
+                    **{k: v for k, v in res.items() if isinstance(v, (int, float))},
+                }
+            )
+
     df = pd.DataFrame(rows)
-    out = ROOT / "benchmark" / "results"
+    out = io.ROOT / "benchmark" / "results"
+    out.mkdir(parents=True, exist_ok=True)
     df.to_csv(out / "benchmark.csv", index=False)
-    summary = df.groupby("model").agg(["mean", "std"]).drop(columns="seed")
+
+    num_cols = [c for c in df.columns if c not in ("model", "seed")]
+    summary = df.groupby("model")[num_cols].agg(["mean", "std"])
     summary.to_csv(out / "benchmark_summary.csv")
-    print(summary)
-    # TODO: (tùy chọn) đo thêm thời gian train, số tham số, thời gian suy luận
+    print(summary[["accuracy", "macro_f1", "ece", "train_time_s"]])
 
 
 if __name__ == "__main__":

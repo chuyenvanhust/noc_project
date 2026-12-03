@@ -1,0 +1,1179 @@
+\documentclass[t, aspectratio=169]{beamer}
+\usepackage[utf8]{vietnam}
+\usepackage{amsthm,amsmath,amssymb}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{colortbl}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric}
+
+% --- CẤU HÌNH LỀ THEO TEMPLATE HUST ---
+\def\slideContentLeftMargin{0.5cm}
+\def\slideContentRightMargin{0.8cm}
+\def\hustHeaderHeight{1.0cm}
+\def\slideContentBotMargin{2.8cm}
+
+\usepackage[blue, 169]{beamerthemeHUST}
+
+% Căn chỉnh trang tiêu đề
+\renewcommand{\titlePageTitleX}{-0.4cm}
+\renewcommand{\titlePageTitleY}{-0.4cm}
+\renewcommand{\hustTitleAlign}{\alignLeft}
+\renewcommand{\hustSubtitleAlign}{\alignLeft}
+\renewcommand{\hustAuthorAlign}{\alignLeft}
+\renewcommand{\hustInstAlign}{\alignLeft}
+
+\title{ƯỚC LƯỢNG SỐ NGƯỜI ĐÓNG GÓP (NoC) TRONG HỖN HỢP ADN STR BẰNG HỌC MÁY VÀ HỌC SÂU}
+\subtitle{Thực nghiệm trên bộ dữ liệu pháp y PROVEDIt (GlobalFiler 29 chu kỳ)}
+\author{\texorpdfstring{Sinh viên thực hiện: \textit{[Điền họ tên -- MSSV]} \\ Giảng viên hướng dẫn: \textit{[Điền họ tên GVHD]}}{Sinh viên thực hiện}}
+\institute{Đại học Bách khoa Hà Nội (HUST)}
+
+\begin{document}
+
+% =====================================================================
+% SLIDE 1: TRANG BÌA
+% =====================================================================
+\husttitlepage
+
+% =====================================================================
+% SLIDE 2: MỤC LỤC
+% =====================================================================
+\resetPageCount
+\showPageNumber
+\useStyleHustFull
+\useThinBar
+
+\begin{frame}{Nội dung trình bày}
+	\vspace{0.2cm}
+	\tableofcontents[hideallsubsections]
+	\vspace{0.4cm}
+	\begin{block}{Tóm tắt phạm vi báo cáo}
+		\small
+		Báo cáo trình bày từ bối cảnh pháp y, nền tảng lý thuyết STR và các mô hình Học máy/Học sâu, đến thiết kế chi tiết pipeline 7 bước chống rò rỉ dữ liệu và kết quả thực nghiệm đa seed trên \textbf{10.195 mẫu PROVEDIt GlobalFiler} thực tế.
+	\end{block}
+\end{frame}
+
+% =====================================================================
+% PHẦN 1: GIỚI THIỆU BÀI TOÁN (SLIDES 3 - 8)
+% =====================================================================
+\section{Giới thiệu bài toán}
+\hustsectionpage{PHẦN 1: GIỚI THIỆU BÀI TOÁN}
+
+% SLIDE 4
+\begin{frame}{1.1. Bối cảnh pháp y và phân tích ADN STR}
+	\begin{columns}[T]
+		\begin{column}{0.54\textwidth}
+			\textbf{Vai trò của ADN trong khoa học hình sự:}
+			\begin{itemize}
+				\item Phân tích đoạn lặp ngắn nối tiếp (\textbf{STR -- Short Tandem Repeats}) là tiêu chuẩn vàng để định danh cá thể toàn cầu.
+				\item Mẫu dấu vết tại hiện trường (máu, nước bọt, mẫu chạm \textit{touch DNA}) thường chứa ADN từ \textbf{nhiều người cùng lúc}.
+				\item Trước khi giải chập kiểu gen hay tính tỷ số hợp lý (\textit{Likelihood Ratio -- LR}), chuyên gia buộc phải xác định \textbf{số người đóng góp (Number of Contributors -- NoC)}.
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.44\textwidth}
+			\begin{alertblock}{Hệ quả khi ước lượng sai NoC}
+				\begin{itemize}
+					\item \textbf{Ước lượng thiếu (Underestimation):} Loại trừ nhầm nghi phạm thực sự hoặc gây sai lệch nghiêm trọng hệ số LR.
+					\item \textbf{Ước lượng thừa (Overestimation):} Tăng độ bất định, kéo dài thời gian tính toán MCMC trong phần mềm xác suất (STRmix, EuroForMix).
+				\end{itemize}
+			\end{alertblock}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 5
+\begin{frame}{1.2. Thách thức của hỗn hợp ADN nhiều người đóng góp}
+	Khác với mẫu đơn nguồn (1 người), hỗn hợp ADN thực tế chịu tác động đồng thời của nhiều hiện tượng sinh học và kỹ thuật:
+	\vspace{0.3em}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Yếu tố che khuất số người đóng góp}
+				\begin{itemize}
+					\item \textbf{Chồng lấn allele (Allele Sharing):} Nhiều người mang chung cùng một allele khiến số đỉnh quan sát giảm mạnh.
+					\item \textbf{Mất đỉnh (Allele Dropout):} Khi nồng độ ADN thấp ($\le 0.05$ ng) hoặc tỷ lệ trộn lệch (ví dụ $1:9$), đỉnh của người đóng góp phụ rơi dưới ngưỡng phân tích.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Yếu tố nhiễu và hư hại mẫu}
+				\begin{itemize}
+					\item \textbf{Đỉnh giả (Stutter):} Lỗi trượt polymerase tạo đỉnh phụ ở vị trí $-1$ đơn vị lặp (5\%--15\% chiều cao đỉnh chính), dễ bị nhầm là allele thật.
+					\item \textbf{Suy thoái \& Ức chế:} Enzyme DNase, tia UV, siêu âm và axit humic làm suy giảm tín hiệu RFU, đặc biệt ở các đoạn ADN kích thước lớn.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 6
+\begin{frame}{1.3. Bài toán ước lượng NoC là gì?}
+	\textbf{Phát biểu trực quan:}
+	Cho hồ sơ điện di mao quản (\textit{Electropherogram -- EPG}) gồm tập các đỉnh quan sát $(l, a, h, s)$ tại mỗi locus $l$ (allele $a$, chiều cao $h$ theo đơn vị RFU, kích thước $s$ theo bp), cần dự đoán chính xác số người đóng góp $y \in \{1, 2, 3, 4, 5\}$.
+	\vspace{0.4em}
+	\begin{columns}[T]
+		\begin{column}{0.52\textwidth}
+			\textbf{Đặc thù dữ liệu bài toán:}
+			\begin{itemize}
+				\item Một cá thể lưỡng bội đóng góp tối đa \textbf{2 allele/locus} (1 nếu đồng hợp tử, 2 nếu dị hợp tử).
+				\item Hỗn hợp $K$ người có tối đa $2K$ allele thực tại mỗi locus, nhưng thực tế thường thấp hơn nhiều do chia sẻ allele và dropout.
+				\item Dữ liệu thực tế thường \textbf{mất cân bằng lớp mạnh} (mẫu 1 người chiếm đa số).
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.45\textwidth}
+			\begin{block}{Đầu vào -- Đầu ra hệ thống}
+				\begin{itemize}
+					\item \textbf{Đầu vào:} Bảng gọi đỉnh GeneMapper HID (CSV) sau lọc ngưỡng phân tích AT.
+					\item \textbf{Đầu ra:} Phân phối xác suất $P(\text{NoC} = k \mid x)$ đã hiệu chỉnh và nhãn dự đoán $\hat{y}$.
+					\item \textbf{Yêu cầu bổ sung:} Khả năng giải thích (đặc trưng/locus nào quyết định dự đoán).
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 7
+\begin{frame}{1.4. Hạn chế của phương pháp truyền thống (MAC) và động lực AI}
+	\textbf{Phương pháp truyền thống -- Maximum Allele Count (MAC):}
+	\[
+		\widehat{\text{NoC}}_{\text{MAC}} = \left\lceil \frac{\max_{l \in \mathcal{L}} c_l}{2} \right\rceil
+	\]
+	với $c_l$ là số allele đếm được tại locus $l$.
+	\vspace{0.3em}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\begin{alertblock}{Hạn chế nghiêm trọng của MAC}
+				\begin{itemize}
+					\item Chỉ nhìn vào \textbf{1 locus duy nhất} có nhiều allele nhất, bỏ phí thông tin của 20 locus còn lại.
+					\item Hoàn toàn \textbf{bỏ qua chiều cao đỉnh (RFU)}, tỷ lệ cân bằng đỉnh (PHR) và dấu hiệu stutter/suy thoái.
+					\item Rất dễ đánh giá thiếu khi $\text{NoC} \ge 3$ và đánh giá thừa khi có đỉnh stutter vượt ngưỡng.
+				\end{itemize}
+			\end{alertblock}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Động lực ứng dụng Học máy \& Học sâu}
+				\begin{itemize}
+					\item Khai thác đồng thời phân bố số allele trên \textbf{toàn bộ 21 locus}, phân bố chiều cao RFU, PHR, độ dốc suy thoái và stutter.
+					\item Học trực tiếp mẫu hình phi tuyến từ hàng nghìn mẫu thực nghiệm có nhãn chuẩn (\textbf{PROVEDIt}).
+					\item Cung cấp xác suất dự đoán có độ tin cậy (calibrated probability) thay vì chỉ một con số cứng.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 8
+\begin{frame}{1.5. Mục tiêu, câu hỏi nghiên cứu và đóng góp chính}
+	\textbf{Mục tiêu nghiên cứu:}
+	Xây dựng hệ thống thực nghiệm chuẩn hóa, tái lập và chống rò rỉ dữ liệu để so sánh toàn diện các phương pháp truyền thống, Học máy cổ điển và Học sâu cho bài toán ước lượng NoC trên bộ dữ liệu \textbf{PROVEDIt GlobalFiler}.
+	\vspace{0.3em}
+	\begin{columns}[T]
+		\begin{column}{0.49\textwidth}
+			\begin{block}{Câu hỏi nghiên cứu (RQs)}
+				\begin{enumerate}
+					\item Học máy/Học sâu cải thiện bao nhiêu so với quy tắc MAC truyền thống?
+					\item \textbf{Biểu diễn A} (đặc trưng pháp y thủ công) hay \textbf{Biểu diễn B} (ma trận cấu trúc locus $\times$ allele) hiệu quả hơn?
+					\item Các yếu tố sinh học nào (nồng độ, suy thoái, ức chế, NoC 3 vs 4) gây lỗi nhiều nhất?
+				\end{enumerate}
+			\end{block}
+		\end{column}
+		\begin{column}{0.49\textwidth}
+			\begin{block}{Đóng góp chính của project}
+				\begin{itemize}
+					\item Pipeline hoàn chỉnh 7 bước (\texttt{01} $\rightarrow$ \texttt{07} + \texttt{benchmark}), tự động hóa kiểm thử (26/26 \texttt{pytest}).
+					\item Cơ chế chia nhóm \texttt{genotype\_set} chống rò rỉ dữ liệu tuyệt đối.
+					\item So sánh công bằng \textbf{7 mô hình $\times$ 5 seeds} kèm hiệu chỉnh xác suất (Temperature Scaling) và giải thích (Permutation Importance, 1D Saliency).
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% =====================================================================
+% PHẦN 2: CƠ SỞ LÝ THUYẾT (SLIDES 9 - 22)
+% =====================================================================
+\section{Cơ sở lý thuyết}
+\hustsectionpage{PHẦN 2: CƠ SỞ LÝ THUYẾT}
+
+% SLIDE 10
+\begin{frame}{2.1. Nguyên lý sinh học của dấu chuẩn STR}
+	\begin{columns}[T]
+		\begin{column}{0.56\textwidth}
+			\textbf{STR (Short Tandem Repeats) là gì?}
+			\begin{itemize}
+				\item Là các đoạn ADN không mã hóa gồm đơn vị lặp ngắn (thường 4 cặp base -- tetranucleotide, ví dụ \texttt{AGAT}) lặp nối tiếp nhau.
+				\item \textbf{Allele} tại một locus được ký hiệu bằng số lần lặp của đơn vị cơ bản (ví dụ allele \texttt{15}, hoặc biến thể microvariant \texttt{9.3}).
+				\item Mỗi người nhận 1 bản sao từ bố và 1 bản sao từ mẹ tại mỗi locus nhiễm sắc thể thường (autosomal):
+				\begin{itemize}
+					\item \textbf{Đồng hợp tử (Homozygote):} 2 allele giống nhau $\rightarrow$ 1 đỉnh cao gấp đôi.
+					\item \textbf{Dị hợp tử (Heterozygote):} 2 allele khác nhau $\rightarrow$ 2 đỉnh gần bằng nhau.
+				\end{itemize}
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.42\textwidth}
+			\begin{block}{Tính đa hình và phân biệt cá thể}
+				\begin{itemize}
+					\item Xác suất hai người không cùng huyết thống trùng kiểu gen trên 21 locus STR nhỏ hơn $10^{-20}$.
+					\item Các locus có độ đa hình rất cao (như \textbf{SE33}, \textbf{D18S51}, \textbf{FGA}, \textbf{D21S11}) có nhiều allele khả dĩ, rất nhạy với số người đóng góp.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 11
+\begin{frame}{2.2. Quy trình PCR và Điện di mao quản (EPG)}
+	Từ mẫu ADN thu thập tại hiện trường đến bảng dữ liệu số trải qua 3 bước thí nghiệm chính:
+	\vspace{0.3em}
+	\begin{enumerate}
+		\item \textbf{Định lượng ADN (qPCR -- Quantifiler Trio):} Xác định tổng khối lượng ADN đầu vào (\texttt{template\_ng}, đơn vị ng) và chỉ số chất lượng suy thoái ($Q$-index).
+		\item \textbf{Khuếch đại đa mồi (Multiplex PCR):} Nhân bản đồng thời hơn 20 locus STR qua $28$--$32$ chu kỳ (GlobalFiler dùng \textbf{29 chu kỳ}), gắn các thuốc nhuộm huỳnh quang khác nhau (\texttt{Dye}: B, G, Y, R, P).
+		\item \textbf{Điện di mao quản (Capillary Electrophoresis -- ABI 3500):} Tách các đoạn ADN theo kích thước (\texttt{size\_bp}) dưới điện trường với thời gian tiêm (5s, 15s, 25s). Camera đo cường độ huỳnh quang theo đơn vị \textbf{RFU (Relative Fluorescence Units)}.
+	\end{enumerate}
+	\vspace{0.3em}
+	\begin{block}{Kết quả đầu ra (GeneMapper ID-X)}
+		Phần mềm gọi đỉnh chuyển tín hiệu sóng liên tục thành bảng đỉnh rời rạc $(l, a, h, s, d)$ gồm: tên locus, nhãn allele (hoặc \texttt{OL} -- Out-of-Ladder), chiều cao đỉnh (RFU), kích thước (bp) và kênh màu huỳnh quang.
+	\end{block}
+\end{frame}
+
+% SLIDE 12
+\begin{frame}{2.3. Hiện tượng sinh học: Allele Sharing, Stutter và Dropout}
+	\begin{columns}[T]
+		\begin{column}{0.32\textwidth}
+			\begin{block}{Allele Sharing}
+				\small
+				Hai hay nhiều người có chung allele tại cùng locus:
+				\begin{itemize}
+					\item Chiều cao đỉnh quan sát là tổng đóng góp: $h(a) = \sum_{k} h_k(a)$.
+					\item Làm giảm số đỉnh quan sát, gây đánh giá thiếu NoC.
+					\item Gây mất cân bằng chiều cao đỉnh (\textbf{PHR} lệch xa 1).
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.32\textwidth}
+			\begin{block}{Stutter Artifact}
+				\small
+				Lỗi trượt mạch trong PCR tạo đỉnh phụ cách đỉnh chính $-1$ lặp:
+				\begin{itemize}
+					\item Xuất hiện tại $a_{\text{stutter}} = a_{\text{parent}} - 1$.
+					\item Chiều cao thường $5\%$--$15\%$ đỉnh cha (ngưỡng nhận diện thực nghiệm $<25\%$).
+					\item Có thể che khuất allele thật của người đóng góp phụ.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.32\textwidth}
+			\begin{block}{Allele Dropout}
+				\small
+				Đỉnh thực bị mất khi rơi dưới ngưỡng phân tích AT:
+				\begin{itemize}
+					\item Xảy ra mạnh ở nồng độ thấp ($\le 0.05$ ng) hoặc tỷ lệ trộn cực lệch ($1:9$).
+					\item Dấu hiệu: nhiều locus chỉ còn $0$--$1$ allele dù tổng RFU khác không.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 13
+\begin{frame}{2.4. Suy thoái ADN (Degradation) và Chất ức chế (Inhibitor)}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Suy thoái ADN (Degradation)}
+				Các tác nhân như enzyme \textbf{DNase I}, tia \textbf{UV}, \textbf{siêu âm (Sonication)} cắt đứt mạch ADN ngẫu nhiên:
+				\begin{itemize}
+					\item Đoạn ADN càng dài (\texttt{size\_bp} lớn) càng dễ bị đứt gãy, tạo dáng \textit{ski-slope} (sườn trượt tuyết) đặc trưng trên phổ EPG.
+					\item Quan hệ suy giảm xấp xỉ hàm mũ theo kích thước:
+					\[
+						\log(1 + h_i) \approx \beta_0 + \beta_1 \cdot \text{size\_bp}_i, \quad \beta_1 < 0
+					\]
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Chất ức chế PCR (Inhibitor)}
+				\textbf{Axit humic} (từ đất) hoặc hematin (từ máu) ức chế enzyme Taq polymerase:
+				\begin{itemize}
+					\item Giảm hiệu suất khuếch đại toàn cục hoặc chọn lọc trên các locus lớn.
+					\item Làm tăng phương sai chiều cao đỉnh và tăng xác suất dropout ở người đóng góp phụ.
+					\item Trong PROVEDIt, nồng độ humic được ký hiệu trực tiếp: \texttt{I15}, \texttt{I22}, \texttt{I35} ($\mu$L).
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 14
+\begin{frame}{2.5. Bộ kit GlobalFiler (29 chu kỳ) và 21 locus autosomal}
+	\textbf{GlobalFiler} là bộ kit STR 6 màu (5 màu cho locus + 1 màu chuẩn kích thước) được dùng rộng rãi nhất hiện nay trên máy điện di \textbf{ABI 3500}:
+	\vspace{0.3em}
+	\begin{table}
+		\centering
+		\scriptsize
+		\begin{tabular}{@{}lll@{}}
+			\toprule
+			\textbf{Kênh màu (Dye)} & \textbf{Các locus autosomal STR (21 locus)} & \textbf{Marker loại bỏ (3 marker)} \\
+			\midrule
+			Blue (\texttt{B}) & D3S1358, vWA, D16S539, CSF1PO, TPOX & -- \\
+			Green (\texttt{G}) & D8S1179, D21S11, D18S51 & Yindel (nhiễm sắc thể Y) \\
+			Yellow (\texttt{Y}) & D2S441, D19S433, TH01, FGA & AMEL (giới tính X/Y) \\
+			Red (\texttt{R}) & D22S1045, D5S818, D13S317, D7S820, SE33 & -- \\
+			Purple (\texttt{P}) & D10S1248, D1S1656, D12S391, D2S1338 & DYS391 (nhiễm sắc thể Y) \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	\vspace{0.3em}
+	\begin{itemize}
+		\item \textbf{Lý do loại \texttt{AMEL}, \texttt{DYS391}, \texttt{Yindel}:} Các marker Y chỉ xuất hiện ở người đóng góp nam giới, không phản ánh tổng số người đóng góp nữ/nam đồng nhất như 21 locus autosomal.
+		\item \textbf{SE33} là locus siêu đa hình (rất nhiều allele khả dĩ), đóng vai trò quan trọng khi phân tách NoC cao.
+	\end{itemize}
+\end{frame}
+
+% SLIDE 15
+\begin{frame}{2.6. Phát biểu toán học bài toán NoC và Quy tắc MAC}
+	Cho tập dữ liệu huấn luyện $\mathcal{D} = \{(x_i, y_i, g_i)\}_{i=1}^{N}$, trong đó:
+	\begin{itemize}
+		\item $x_i$: biểu diễn hồ sơ STR của mẫu $i$ (vector đặc trưng $x_i^{(A)} \in \mathbb{R}^{F}$ hoặc ma trận $x_i^{(B)} \in \mathbb{R}^{L \times M}$).
+		\item $y_i \in \{1, 2, \dots, C\}$: nhãn số người đóng góp thật ($C = 5$).
+		\item $g_i$: định danh bộ kiểu gen người đóng góp (\texttt{genotype\_set}) để phân nhóm chống rò rỉ.
+	\end{itemize}
+	\vspace{0.3em}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Hàm mục tiêu phân loại đa lớp}
+				Tìm mô hình $f_\theta: \mathcal{X} \rightarrow \Delta^{C-1}$ cực tiểu hóa hàm mất mát Cross-Entropy có trọng số lớp:
+				\[
+					\mathcal{L}(\theta) = -\frac{1}{N} \sum_{i=1}^{N} w_{y_i} \log f_\theta(x_i)_{y_i}
+				\]
+			\end{block}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Quy tắc MAC (Baseline không huấn luyện)}
+				Với $c_{i,l}$ là số allele quan sát ở locus $l$:
+				\[
+					\hat{y}_i^{\text{MAC}} = \min\!\left(C, \max\!\left(1, \left\lceil \frac{\max_{l=1..L} c_{i,l}}{2} \right\rceil\right)\right)
+				\]
+				Ví dụ: tối đa 3 allele $\rightarrow 2$ người; tối đa 5 allele $\rightarrow 3$ người.
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 16
+\begin{frame}{2.7. Học máy cổ điển: Random Forest và cơ chế Bagging}
+	\textbf{Random Forest} (Breiman, 2001) là mô hình tổ hợp $B$ cây quyết định độc lập huấn luyện bằng lấy mẫu có hoàn lại (\textit{Bootstrap Aggregating -- Bagging}):
+	\vspace{0.3em}
+	\begin{columns}[T]
+		\begin{column}{0.52\textwidth}
+			\begin{itemize}
+				\item Mỗi cây $T_b$ được huấn luyện trên tập bootstrap $\mathcal{D}_b$ và tại mỗi nút chia chỉ xét ngẫu nhiên $m \approx \sqrt{F}$ đặc trưng.
+				\item Tiêu chí chia nút tối ưu độ giảm bất thuần Gini:
+				\[
+					G(t) = 1 - \sum_{c=1}^{C} p_{t,c}^2
+				\]
+				\item Xác suất dự đoán tổ hợp là trung bình trên toàn bộ rừng cây:
+				\[
+					P(y = c \mid x) = \frac{1}{B} \sum_{b=1}^{B} P_b(y = c \mid x)
+				\]
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.45\textwidth}
+			\begin{block}{Ưu điểm với dữ liệu STR dạng bảng}
+				\begin{itemize}
+					\item Xử lý tốt các ngưỡng phi tuyến tự nhiên (ví dụ: \texttt{n\_loci\_ge3}, \texttt{mac}, \texttt{stutter\_ratio}).
+					\item Ít nhạy cảm với tỷ lệ thang đo đặc trưng và ngoại lai (outliers).
+					\item Hỗ trợ trực tiếp \texttt{class\_weight='balanced'} cho dữ liệu mất cân bằng.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 17
+\begin{frame}{2.8. Gradient Boosting và XGBoost}
+	\textbf{XGBoost} (Chen \& Guestrin, 2016) xây dựng chuỗi cây cộng tính $F_t(x) = F_{t-1}(x) + \eta f_t(x)$ cực tiểu hóa hàm mục tiêu điều chuẩn bậc hai:
+	\[
+		\mathcal{J}^{(t)} = \sum_{i=1}^{N} \alpha_i \left[ g_i f_t(x_i) + \frac{1}{2} h_i f_t(x_i)^2 \right] + \Omega(f_t), \quad \Omega(f) = \gamma T + \frac{1}{2}\lambda \|w\|^2
+	\]
+	trong đó $g_i = \partial_{\hat{y}} \ell$, $h_i = \partial^2_{\hat{y}} \ell$ là đạo hàm bậc 1 và bậc 2 của hàm mất mát đa lớp (\texttt{multi:softprob}), $\alpha_i$ là trọng số mẫu (\texttt{sample\_weight}).
+	\vspace{0.3em}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\textbf{Điểm mạnh của XGBoost:}
+			\begin{itemize}
+				\item Tối ưu tốc độ bằng thuật toán histogram (\texttt{tree\_method='hist'}).
+				\item Chống overfitting nhờ \texttt{subsample}, \texttt{colsample\_bytree} và phạt $L_2$.
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\textbf{Xử lý mất cân bằng lớp:}
+			\begin{itemize}
+				\item Gán trọng số mẫu $\alpha_i = w_{y_i}$ tỷ lệ nghịch tần suất lớp để các lớp hiếm ($NoC = 2..5$) nhận gradient tương đương lớp $NoC = 1$.
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 18
+\begin{frame}{2.9. Mạng nơ-ron đa tầng (MLP), BatchNorm và Dropout}
+	\textbf{Multilayer Perceptron (MLP)} học ánh xạ phi tuyến từ vector đặc trưng $x \in \mathbb{R}^{F}$ sang vector logits $z \in \mathbb{R}^{C}$ qua chuỗi tầng ẩn:
+	\[
+		h^{(k)} = \text{Dropout}\!\Big(\text{ReLU}\!\big(\text{BN}(W^{(k)} h^{(k-1)} + b^{(k)})\big)\Big), \quad z = W_{\text{out}} h^{(K)} + b_{\text{out}}
+	\]
+	\vspace{0.2em}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Batch Normalization (BN)}
+				Chuẩn hóa đầu ra từng mini-batch $\hat{u} = \frac{u - \mu_B}{\sqrt{\sigma_B^2 + \epsilon}}$, sau đó co giãn $\gamma \hat{u} + \beta$:
+				\begin{itemize}
+					\item Ổn định phân bố kích hoạt, tăng tốc độ hội tụ.
+					\item Giảm nhạy cảm với khởi tạo trọng số.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Dropout \& Chuẩn hóa đầu vào}
+				\begin{itemize}
+					\item \textbf{Dropout ($p=0.3$):} Tắt ngẫu nhiên 30\% nơ-ron khi huấn luyện để chống đồng thích nghi (\textit{co-adaptation}).
+					\item \textbf{StandardScaler:} Chuẩn hóa $z$-score chỉ fit trên tập \texttt{train} giúp gradient cân bằng giữa các đặc trưng có đơn vị khác nhau (RFU vs số allele).
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 19
+\begin{frame}{2.10. Mạng tích chập một chiều (1D-CNN)}
+	Với đầu vào dạng ma trận cấu trúc $X \in \mathbb{R}^{C_{\text{in}} \times S}$, phép tích chập 1D trượt bộ lọc $K \in \mathbb{R}^{C_{\text{out}} \times C_{\text{in}} \times k}$ dọc theo trục tín hiệu $S$:
+	\[
+		(X * K)_{o, t} = b_o + \sum_{c=1}^{C_{\text{in}}} \sum_{m=0}^{k-1} K_{o,c,m} \cdot X_{c, t + m - \lfloor k/2 \rfloor}
+	\]
+	\vspace{0.2em}
+	\begin{columns}[T]
+		\begin{column}{0.50\textwidth}
+			\textbf{Hai hướng quét trong bài toán STR:}
+			\begin{itemize}
+				\item \textbf{Quét dọc trục Allele (\texttt{scan\_axis='allele'}):} Kênh là $L=21$ locus, bộ lọc $k=3$ phát hiện cụm đỉnh liền kề (stutter $-1$ lặp, cụm allele dị hợp tử).
+				\item \textbf{Quét dọc trục Locus (\texttt{scan\_axis='locus'}):} Kênh là trục allele, quét qua chuỗi locus đã sắp theo kênh màu và kích thước bp để nắm bắt suy thoái.
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.46\textwidth}
+			\begin{block}{Gộp đặc trưng bất biến kích thước}
+				\begin{itemize}
+					\item Mỗi khối gồm \texttt{Conv1d $\rightarrow$ BN $\rightarrow$ ReLU $\rightarrow$ MaxPool1d}.
+					\item Cuối mạng dùng \textbf{Global Average Pooling} giúp bất biến với độ dài trục allele $M$ khi thay đổi bộ kit.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 20
+\begin{frame}{2.11. Mạng hồi quy hai chiều (BiGRU / BiLSTM) và Attention Pooling}
+	Coi hồ sơ STR như một chuỗi $L=21$ bước thời gian $x_1, x_2, \dots, x_L$ ($x_t \in \mathbb{R}^{M}$ là phổ allele của locus thứ $t$, sắp theo kênh màu và kích thước bp):
+	\begin{columns}[T]
+		\begin{column}{0.52\textwidth}
+			\textbf{Cơ chế cổng của GRU (Gated Recurrent Unit):}
+			\begin{align*}
+				z_t &= \sigma(W_z x_t + U_z h_{t-1}), \quad r_t = \sigma(W_r x_t + U_r h_{t-1}) \\
+				\tilde{h}_t &= \tanh(W_h x_t + U_h (r_t \odot h_{t-1})) \\
+				h_t &= (1 - z_t) \odot h_{t-1} + z_t \odot \tilde{h}_t
+			\end{align*}
+			\small
+			Mạng hai chiều (\textbf{BiGRU}) ghép trạng thái xuôi và ngược: $h_t^{\text{bi}} = [\overrightarrow{h}_t; \overleftarrow{h}_t] \in \mathbb{R}^{2H}$.
+		\end{column}
+		\begin{column}{0.45\textwidth}
+			\begin{block}{Attention Pooling theo locus}
+				Thay vì chỉ lấy bước cuối, trọng số chú ý tự học nhấn mạnh các locus giàu thông tin (như SE33, D21S11):
+				\[
+					\alpha_t = \frac{\exp(w_a^\top h_t^{\text{bi}})}{\sum_{j=1}^{L} \exp(w_a^\top h_j^{\text{bi}})}, \quad c = \sum_{t=1}^{L} \alpha_t h_t^{\text{bi}}
+				\]
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 21
+\begin{frame}{2.12. Kiến trúc Hybrid và Xử lý mất cân bằng lớp}
+	\begin{columns}[T]
+		\begin{column}{0.50\textwidth}
+			\begin{block}{Kiến trúc đa nhánh (HybridNet)}
+				Kết hợp đồng thời hai góc nhìn bổ trợ nhau:
+				\begin{itemize}
+					\item \textbf{Nhánh CNN1D:} Trích xuất biểu diễn ẩn $z_B \in \mathbb{R}^{d_B}$ từ ma trận cấu trúc $X_B$.
+					\item \textbf{Nhánh MLP:} Trích xuất biểu diễn ẩn $z_A \in \mathbb{R}^{d_A}$ từ vector đặc trưng pháp y $X_A$.
+					\item \textbf{Hợp nhất (Late Fusion):} $z = [z_B; z_A] \rightarrow \text{Dropout} \rightarrow \text{Linear}(C)$.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Xử lý mất cân bằng lớp nghiêm trọng}
+				Trong PROVEDIt GlobalFiler, lớp $\text{NoC}=1$ chiếm $\sim 80.3\%$ tổng số mẫu, trong khi mỗi lớp $2..5$ chỉ chiếm $\sim 4.6\%$--$5.2\%$.
+				\begin{itemize}
+					\item Tính trọng số nghịch đảo tần suất lớp trên tập \texttt{train}:
+					\[
+						w_c = \frac{N_{\text{train}}}{C \cdot n_c}
+					\]
+					\item Dùng trong \texttt{CrossEntropyLoss(weight)}, \texttt{class\_weight='balanced'} (RF) và \texttt{sample\_weight} (XGBoost).
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 22
+\begin{frame}{2.13. Chống rò rỉ dữ liệu, Hiệu chỉnh xác suất và XAI}
+	\begin{columns}[T]
+		\begin{column}{0.32\textwidth}
+			\begin{block}{Group Data Leakage}
+				\small
+				Nếu chia ngẫu nhiên theo mẫu, các bản lặp (khác nồng độ, thời gian tiêm) của cùng bộ người đóng góp sẽ xuất hiện ở cả \texttt{train} và \texttt{test} $\rightarrow$ mô hình học thuộc kiểu gen thay vì học ước lượng NoC.
+				\textbf{Giải pháp:} Chia chặt theo \texttt{genotype\_set}.
+			\end{block}
+		\end{column}
+		\begin{column}{0.33\textwidth}
+			\begin{block}{Calibration (ECE \& Temp. Scaling)}
+				\small
+				Độ lệch hiệu chỉnh kỳ vọng trên $M$ bin:
+				\[
+					\text{ECE} = \sum_{m=1}^{M} \frac{|B_m|}{N} \big|\text{acc}(B_m) - \text{conf}(B_m)\big|
+				\]
+				\textbf{Temperature Scaling} (Guo et al., 2017): tối ưu $T > 0$ trên \texttt{val} giảm NLL với $\hat{p} = \text{softmax}(z / T)$.
+			\end{block}
+		\end{column}
+		\begin{column}{0.32\textwidth}
+			\begin{block}{Giải thích mô hình (XAI)}
+				\small
+				\begin{itemize}
+					\item \textbf{Permutation Importance (A):} Đo độ giảm Macro-F1 khi xáo trộn từng đặc trưng $j$.
+					\item \textbf{1D Gradient Saliency (B):} Tính $\mathbb{E}\big[|\partial z_y / \partial X_{l,a}|\big]$ theo từng locus $l$.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% =====================================================================
+% PHẦN 3: PIPELINE VÀ THIẾT KẾ HỆ THỐNG (SLIDES 23 - 35)
+% =====================================================================
+\section{Pipeline và Thiết kế hệ thống}
+\hustsectionpage{PHẦN 3: PIPELINE VÀ THIẾT KẾ HỆ THỐNG}
+
+% SLIDE 24
+\begin{frame}{3.1. Tổng quan kiến trúc Pipeline 7 bước}
+	\centering
+	\vspace{0.15cm}
+	\begin{tikzpicture}[
+		node distance=0.45cm and 0.45cm,
+		box/.style={rectangle, rounded corners=4pt, draw=hustprimary, fill=hustprimary!8, thick,
+			text width=2.45cm, minimum height=1.25cm, align=center, font=\scriptsize},
+		bench/.style={rectangle, rounded corners=4pt, draw=red!75!black, fill=red!8, thick,
+			text width=2.6cm, minimum height=1.25cm, align=center, font=\scriptsize},
+		arr/.style={-{Stealth[length=2.4mm]}, thick, color=hustprimary}
+	]
+		\node[box] (s1) {\textbf{01. Parse Data}\\CSV PROVEDIt $\rightarrow$ \texttt{peaks}, \texttt{meta}};
+		\node[box, right=of s1] (s2) {\textbf{02. Preprocess}\\AT=50, lọc Y/AMEL, \texttt{height\_norm}};
+		\node[box, right=of s2] (s3) {\textbf{03. Group Split}\\Chia \texttt{genotype\_set} + 5-fold CV};
+		\node[box, right=of s3] (s4) {\textbf{04. Features}\\Rep A (47) \& Rep B ($21\times 45$)};
+
+		\node[box, below=0.95cm of s1] (s5) {\textbf{05. Baselines}\\MAC, RF, XGBoost (\texttt{baselines.csv})};
+		\node[box, right=of s5] (s6) {\textbf{06. Train DL}\\MLP, CNN1D, RNN, HybridNet};
+		\node[bench, right=of s6] (sb) {\textbf{Benchmark}\\7 mô hình $\times$ 5 seeds (mean $\pm$ std)};
+		\node[box, right=of sb] (s7) {\textbf{07. Analyze}\\Calibration, Lỗi, Perm. Imp., Saliency};
+
+		\draw[arr] (s1) -- (s2);
+		\draw[arr] (s2) -- (s3);
+		\draw[arr] (s3) -- (s4);
+		\draw[arr] (s4.south) -- ++(0,-0.38) -| (s5.north);
+		\draw[arr] (s4.south) -- ++(0,-0.38) -| (s6.north);
+		\draw[arr] (s5) -- (s6);
+		\draw[arr] (s6) -- (sb);
+		\draw[arr] (sb) -- (s7);
+	\end{tikzpicture}
+	\vspace{0.35cm}
+	\begin{block}{Điểm thiết kế nổi bật}
+		\small
+		Thứ tự \textbf{03 (Split) chạy trước 04 (Features)} đảm bảo từ điển allele của Biểu diễn B và bộ chuẩn hóa \texttt{StandardScaler} của Biểu diễn A \textbf{chỉ được học trên tập \texttt{train}}, loại bỏ triệt để rò rỉ dữ liệu.
+	\end{block}
+\end{frame}
+
+% SLIDE 25
+\begin{frame}{3.2. Cấu trúc mã nguồn và tính tái lập (Reproducibility)}
+	\begin{columns}[T]
+		\begin{column}{0.52\textwidth}
+			\textbf{Tổ chức thư mục dự án (\texttt{noc\_project}):}
+			\begin{itemize}
+				\item \texttt{configs/default.yaml}: Cấu hình tập trung (đường dẫn, kit, AT, split, siêu tham số, 5 seeds \texttt{42..46}).
+				\item \texttt{src/noc/}: Gói mã nguồn lõi gồm 5 module độc lập: \texttt{data/}, \texttt{features/}, \texttt{models/}, \texttt{evaluate/}, \texttt{utils/} và \texttt{train.py}.
+				\item \texttt{scripts/00..07}: Pipeline chạy tuần tự từng bước, điều phối qua \texttt{Makefile}.
+				\item \texttt{benchmark/run\_benchmark.py}: Tổng hợp 7 mô hình $\times$ 5 seeds.
+				\item \texttt{tests/}: 8 file kiểm thử tự động (\texttt{pytest}).
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.45\textwidth}
+			\begin{block}{Đảm bảo tính tái lập 100\%}
+				\begin{itemize}
+					\item Môi trường cách ly \texttt{.venv} (Python 3.12) quản lý bởi \texttt{uv}, cố định toàn bộ gói trong \texttt{requirements.txt}.
+					\item Cố định đồng bộ hạt giống ngẫu nhiên cho \texttt{random}, \texttt{numpy}, \texttt{torch} (kể cả \texttt{cudnn.deterministic}) trong \texttt{noc.utils.seed}.
+					\item Dữ liệu trung gian lưu định dạng \texttt{.parquet} và \texttt{.npz} nén gọn, truy xuất nhanh.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 26
+\begin{frame}{3.3. Bộ dữ liệu thực tế PROVEDIt GlobalFiler (29 chu kỳ)}
+	Sử dụng trọn bộ 6 file CSV lọc artifact từ nguồn chính thức Rutgers LFTDI (\texttt{PROVEDIt\_1-5-Person CSVs Filtered\_3500\_GF29cycles}):
+	\vspace{0.25em}
+	\begin{table}
+		\centering
+		\scriptsize
+		\begin{tabular}{@{}llrrrrrr@{}}
+			\toprule
+			\textbf{File CSV nguồn} & \textbf{Mức tiêm} & \textbf{NoC 1} & \textbf{NoC 2} & \textbf{NoC 3} & \textbf{NoC 4} & \textbf{NoC 5} & \textbf{Tổng} \\
+			\midrule
+			\texttt{RD14-0003\_GF\_5sec\_GM\_SE33F\_1P.csv} & 5 sec & 2.742 & 0 & 0 & 0 & 0 & 2.742 \\
+			\texttt{RD14-0003\_GF\_15sec\_GM\_SE33F\_1P.csv} & 15 sec & 2.736 & 0 & 0 & 0 & 0 & 2.736 \\
+			\texttt{RD14-0003\_GF\_25sec\_GM\_SE33F\_1P.csv} & 25 sec & 2.712 & 0 & 0 & 0 & 0 & 2.712 \\
+			\texttt{RD14-0003\_GF\_5sec\_GM\_SE33F\_2-5P.csv} & 5 sec & 0 & 176 & 162 & 175 & 156 & 669 \\
+			\texttt{RD14-0003\_GF\_15sec\_GM\_SE33F\_2-5P.csv} & 15 sec & 0 & 176 & 162 & 176 & 156 & 670 \\
+			\texttt{RD14-0003\_GF\_25sec\_GM\_SE33F\_2-5P.csv} & 25 sec & 0 & 174 & 160 & 176 & 156 & 666 \\
+			\midrule
+			\textbf{Tổng cộng (6 file)} & \textbf{3 mức} & \textbf{8.190} & \textbf{526} & \textbf{484} & \textbf{527} & \textbf{468} & \textbf{10.195} \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	\vspace{0.2em}
+	\footnotesize
+	\textit{Nhận xét:} Lớp \texttt{NoC=5} có tới 468 mẫu (tương đương các lớp 2--4) nên giữ nguyên bài toán 5 lớp $[1,2,3,4,5]$ mà không cần gộp lớp 5 vào lớp 4.
+\end{frame}
+
+% SLIDE 27
+\begin{frame}{3.4. Bước 01: Trích xuất nhãn \& Metadata từ Naming Convention}
+	\textbf{Cấu trúc tên mẫu PROVEDIt thực tế:}
+	\begin{itemize}
+		\item Mẫu 1 người: \texttt{A02\_RD14-0003-15d2U60-0.25GF-Q4.5\_01.15sec.hid} $\rightarrow$ $\text{NoC}=1$, donor \texttt{15}, suy thoái \texttt{UV\_60}, $0.25$ ng, kit \texttt{GlobalFiler}.
+		\item Mẫu hỗn hợp: \texttt{RD14-0003-31\_32\_35-1;2;1-M2c-I15-0.5GF-Q1.2\_01.15sec.hid} $\rightarrow$ $\text{NoC}=3$, \texttt{genotype\_set = "31\_32\_35"}, tỷ lệ \texttt{1;2;1}, \texttt{DNase\_c}, \texttt{Humic\_15}.
+	\end{itemize}
+	\vspace{0.2em}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Xử lý chuẩn hóa trong \texttt{labels.py}}
+				\begin{itemize}
+					\item Chuẩn hóa \texttt{genotype\_set} bằng cách sắp xếp tăng dần mã donor (\texttt{32\_31} $\equiv$ \texttt{31\_32}).
+					\item Xử lý cả 3 mẫu lỗi chính tả gốc từ PROVEDIt (\texttt{0.09GGF} $\rightarrow$ \texttt{GlobalFiler}), đạt tỷ lệ parse \textbf{10.195 / 10.195 (100\%)}.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Tối ưu đọc CSV trong \texttt{parse\_provedit.py}}
+				\begin{itemize}
+					\item Bảng GeneMapper thực tế có tới \textbf{303 cột} (\texttt{Allele 1..100}, \texttt{Size 1..100}, \texttt{Height 1..100}).
+					\item Lọc nhanh ô rỗng và đỉnh \texttt{OL} ngay trong vòng lặp từng slot trước khi nối bảng $\rightarrow$ chuyển 1.022.709 đỉnh sang dạng long trong vài giây.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 28
+\begin{frame}{3.5. Bước 02: Tiền xử lý tín hiệu và Chuẩn hóa RFU kép}
+	Module \texttt{src/noc/data/preprocess.py} và script \texttt{02\_preprocess.py} thực hiện 4 phép biến đổi liên tiếp:
+	\vspace{0.2em}
+	\begin{enumerate}
+		\item \textbf{Áp ngưỡng phân tích (Analytical Threshold -- AT):} Loại toàn bộ đỉnh có $\text{height} < 50$ RFU để triệt nhiễu nền thiết bị (giảm từ 1.022.709 xuống còn \textbf{465.699 đỉnh} sạch).
+		\item \textbf{Loại marker không thuộc autosomal:} Loại bỏ \texttt{AMEL}, \texttt{DYS391}, \texttt{Yindel}, giữ đúng \textbf{21 locus autosomal STR} thống nhất giữa mọi mẫu nam và nữ.
+		\item \textbf{Lọc lớp NoC:} Giữ mẫu thuộc \texttt{noc\_classes = [1, 2, 3, 4, 5]} (hỗ trợ cờ \texttt{merge\_5\_into\_4} khi cần thử nghiệm bài toán $4+$).
+		\item \textbf{Chuẩn hóa RFU kép (Dual RFU Preservation):}
+		\begin{itemize}
+			\item \textbf{Giữ nguyên cột \texttt{height} gốc:} Dùng để tính tổng RFU, PHR, độ dốc suy thoái và phát hiện stutter trong Biểu diễn A.
+			\item \textbf{Tạo cột \texttt{height\_norm} = $\log(1 + \text{height})$:} Nén dải động rộng (50--30.000 RFU) cho đầu vào mạng học sâu ở Biểu diễn B.
+		\end{itemize}
+	\end{enumerate}
+\end{frame}
+
+% SLIDE 29
+\begin{frame}{3.6. Bước 03: Chia tập chống rò rỉ dữ liệu theo nhóm}
+	\begin{columns}[T]
+		\begin{column}{0.52\textwidth}
+			\textbf{Chiến lược chia dữ liệu trong \texttt{splits.py}:}
+			\begin{itemize}
+				\item Gom nhóm theo \texttt{genotype\_set} (tổng cộng \textbf{80 nhóm độc lập}: 50 nhóm NoC=1, 8 nhóm NoC=2, 7 nhóm NoC=3, 8 nhóm NoC=4, 7 nhóm NoC=5).
+				\item Thực hiện \textbf{phân tầng theo lớp NoC ở mức nhóm} theo tỷ lệ \textbf{70\% / 15\% / 15\%} (\texttt{train / val / test}).
+				\item Sinh thêm 5 folds bằng \texttt{StratifiedGroupKFold} lưu vào \texttt{data/splits/folds.csv}.
+				\item Gọi hàm kiểm tra cứng \texttt{assert\_no\_leakage()} đảm bảo giao tập \texttt{genotype\_set} giữa mọi cặp split bằng $\emptyset$.
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.45\textwidth}
+			\begin{block}{Bảng kiểm chứng phân bố Split thực tế}
+				\centering
+				\scriptsize
+				\begin{tabular}{@{}lrrrrrr@{}}
+					\toprule
+					\textbf{Split} & \textbf{1} & \textbf{2} & \textbf{3} & \textbf{4} & \textbf{5} & \textbf{Tổng} \\
+					\midrule
+					Train & 5.591 & 379 & 337 & 384 & 372 & \textbf{7.063} \\
+					Val & 1.192 & 99 & 48 & 42 & 48 & \textbf{1.429} \\
+					Test & 1.407 & 48 & 99 & 101 & 48 & \textbf{1.703} \\
+					\midrule
+					\textbf{Tổng} & \textbf{8.190} & \textbf{526} & \textbf{484} & \textbf{527} & \textbf{468} & \textbf{10.195} \\
+					\bottomrule
+				\end{tabular}
+			\end{block}
+			\footnotesize
+			\textit{Mọi bản tiêm 5s, 15s, 25s của cùng bộ người đóng góp luôn nằm trong đúng 1 tập duy nhất.}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 30
+\begin{frame}{3.7. Bước 04a: Biểu diễn A -- 47 đặc trưng thủ công pháp y}
+	Module \texttt{handcrafted.py} trích xuất \textbf{47 đặc trưng} hoàn toàn từ bảng \texttt{peaks} (tuyệt đối \textbf{không dùng} bất kỳ cột metadata nào như \texttt{template\_ng}, \texttt{degradation}, \texttt{inhibitor}):
+	\vspace{0.2em}
+	\begin{table}
+		\centering
+		\scriptsize
+		\begin{tabular}{@{}llr@{}}
+			\toprule
+			\textbf{Nhóm đặc trưng} & \textbf{Mô tả chi tiết} & \textbf{Số cột} \\
+			\midrule
+			Số allele từng locus & \texttt{n\_alleles\_<locus>} cho từng locus trong 21 autosomal STR & 21 \\
+			Thống kê đếm allele & \texttt{max}, \texttt{mean}, \texttt{std}, \texttt{mac}, \texttt{n\_loci\_ge3/4/5/6}, \texttt{dropout}, \texttt{zero} & 10 \\
+			Thống kê chiều cao RFU & \texttt{total\_peaks}, \texttt{total/log\_total/mean/std/median/min/max\_rfu} & 8 \\
+			Cân bằng đỉnh (PHR) & \texttt{phr\_mean}, \texttt{phr\_std}, \texttt{phr\_median}, \texttt{phr\_min}, \texttt{phr\_locus\_minmax\_mean} & 5 \\
+			Suy thoái \& Stutter & \texttt{degradation\_slope} ($\log(1+h)\sim\text{size\_bp}$), \texttt{stutter\_count}, \texttt{stutter\_ratio} & 3 \\
+			\midrule
+			\textbf{Tổng cộng} & \textbf{Vector đặc trưng \texttt{features\_A.parquet} kích thước $(10195, 47)$} & \textbf{47} \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+\end{frame}
+
+% SLIDE 31
+\begin{frame}{3.8. Bước 04b: Biểu diễn B -- Ma trận cấu trúc $(21 \times 45)$}
+	\begin{columns}[T]
+		\begin{column}{0.53\textwidth}
+			\textbf{Thiết kế ma trận trong \texttt{matrix.py}:}
+			\begin{itemize}
+				\item Trục 1 (Hàng -- \textbf{21 locus}): Sắp xếp tự nhiên theo kênh màu huỳnh quang (\texttt{B, G, P, R, Y}) rồi theo kích thước trung vị \texttt{size\_bp} tăng dần $\rightarrow$ mô phỏng đúng thứ tự phổ điện di EPG.
+				\item Trục 2 (Cột -- \textbf{45 allele}): Xây từ điển allele \texttt{build\_allele\_index()} \textbf{chỉ trên tập \texttt{train}} (chống rò rỉ), sắp xếp tăng dần theo giá trị số của allele.
+				\item Giá trị mỗi ô $(l, a)$ là \texttt{height\_norm} $= \log(1 + \text{RFU})$ (bằng $0$ nếu allele vắng mặt).
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.44\textwidth}
+			\begin{block}{Tính an toàn khi gặp dữ liệu mới}
+				\begin{itemize}
+					\item Các allele hiếm chỉ xuất hiện trong tập \texttt{val}/\texttt{test} được bỏ qua an toàn, không làm sai lệch kích thước tensor.
+					\item Tensor đầu ra \texttt{matrix\_B.npz} có kích thước \textbf{$(10195, 21, 45)$}, kiểu \texttt{float32}, lưu kèm \texttt{loci\_order} và \texttt{allele\_index\_json}.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 32
+\begin{frame}{3.9. Bước 05: Thiết kế 3 mô hình Baseline}
+	Script \texttt{05\_train\_baselines.py} huấn luyện và đánh giá 3 mô hình chuẩn đối chiếu trên cùng tập \texttt{split.csv}:
+	\vspace{0.3em}
+	\begin{columns}[T]
+		\begin{column}{0.32\textwidth}
+			\begin{block}{1. MAC (Rule-based)}
+				\small
+				\begin{itemize}
+					\item Không cần huấn luyện.
+					\item Lấy 21 cột \texttt{n\_alleles\_*} tính $\lceil \max c_l / 2 \rceil$, giới hạn trên ở 5.
+					\item Đóng vai trò mốc tối thiểu theo thực hành pháp y truyền thống.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.32\textwidth}
+			\begin{block}{2. Random Forest}
+				\small
+				\begin{itemize}
+					\item 150 cây quyết định, \texttt{class\_weight='balanced'}.
+					\item Tinh chỉnh \texttt{max\_depth} $\in \{\text{None}, 12\}$ và \texttt{min\_samples\_leaf} $\in \{1, 2\}$ trên tập \texttt{val} theo Macro-F1.
+					\item Lưu mô hình tốt nhất để chạy Permutation Importance.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.32\textwidth}
+			\begin{block}{3. XGBoost}
+				\small
+				\begin{itemize}
+					\item 150 cây histogram, mục tiêu \texttt{multi:softprob}.
+					\item Truyền \texttt{sample\_weight} nghịch đảo tần suất lớp.
+					\item Tinh chỉnh \texttt{(max\_depth, lr)} $\in \{(3, 0.1), (5, 0.05)\}$ trên tập \texttt{val}.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 33
+\begin{frame}{3.10. Bước 06: Thiết kế 4 kiến trúc Deep Learning}
+	Cả 4 mô hình PyTorch được quản lý thống nhất qua \texttt{src/noc/models/registry.py}:
+	\vspace{0.2em}
+	\begin{table}
+		\centering
+		\scriptsize
+		\begin{tabular}{@{}llllr@{}}
+			\toprule
+			\textbf{Mô hình} & \textbf{Đầu vào} & \textbf{Kiến trúc chính (\texttt{default.yaml})} & \textbf{Cơ chế cốt lõi} & \textbf{Tham số} \\
+			\midrule
+			\textbf{MLP} & Rep A $(47,)$ & \texttt{Linear(256)$\rightarrow$BN$\rightarrow$ReLU$\rightarrow$Drop$\rightarrow$128$\rightarrow$5} & Học tương tác đặc trưng bảng & 46.597 \\
+			\textbf{CNN1D} & Rep B $(21,45)$ & 3 khối \texttt{Conv1d(32,64,128, k=3)$\rightarrow$BN$\rightarrow$Pool} & Quét dọc trục allele + GAP & 34.053 \\
+			\textbf{SeqRNN} & Rep B $(21,45)$ & \texttt{BiGRU(hidden=128, layers=2, bi=True)} & Chuỗi 21 locus + Attention Pool & 432.390 \\
+			\textbf{HybridNet} & A + B & Nhánh \texttt{CNN1D(32,64)} $\oplus$ Nhánh \texttt{MLP(128)} & Hợp nhất muộn (Late Fusion) & 16.783 \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	\vspace{0.25em}
+	\begin{itemize}
+		\item Với \texttt{MLP} và \texttt{HybridNet}, bộ chuẩn hóa \texttt{StandardScaler} được fit \textbf{chỉ trên tập \texttt{train}}, sau đó biến đổi \texttt{val} và \texttt{test}.
+		\item Tỷ lệ Dropout đồng nhất $0.3$; gradient clipping \texttt{max\_norm = 5.0} để giữ ổn định khi huấn luyện BiGRU.
+	\end{itemize}
+\end{frame}
+
+% SLIDE 34
+\begin{frame}{3.11. Vòng huấn luyện chuẩn và Benchmark đa Seed}
+	\begin{columns}[T]
+		\begin{column}{0.50\textwidth}
+			\begin{block}{Vòng huấn luyện chung (\texttt{src/noc/train.py})}
+				\begin{itemize}
+					\item \textbf{Hàm mất mát:} \texttt{CrossEntropyLoss} kèm trọng số lớp nghịch đảo tần suất.
+					\item \textbf{Bộ tối ưu:} \texttt{Adam} ($\text{lr}=10^{-3}$, $\text{weight\_decay}=10^{-4}$), batch size 64, tối đa 100 epochs.
+					\item \textbf{Lịch học:} \texttt{ReduceLROnPlateau} giảm $\text{lr}$ 0.5$\times$ khi \texttt{val\_macro\_f1} đi ngang.
+					\item \textbf{Early Stopping:} Kiên nhẫn \texttt{patience = 10}, tự động khôi phục và lưu checkpoint có \texttt{val\_macro\_f1} cao nhất.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.47\textwidth}
+			\begin{block}{Benchmark công bằng (\texttt{run\_benchmark.py})}
+				\begin{itemize}
+					\item Chạy toàn bộ \textbf{7 mô hình} (3 baseline + 4 DL) lặp trên \textbf{5 seeds độc lập} (\texttt{42, 43, 44, 45, 46}) trên cùng 1 tập \texttt{split.csv}.
+					\item Tổng hợp \textbf{mean $\pm$ std} cho đầy đủ các chỉ số: \texttt{accuracy}, \texttt{macro\_f1}, \texttt{ece}, \texttt{train\_time\_s}, \texttt{infer\_time\_ms}, \texttt{n\_params}.
+					\item Lưu toàn bộ \texttt{val\_logits} và \texttt{test\_logits} để phục vụ bước hiệu chỉnh và phân tích lỗi.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 35
+\begin{frame}{3.12. Bước 07: Phân tích sâu và Kiểm thử tự động (26/26 pytest)}
+	\begin{columns}[T]
+		\begin{column}{0.49\textwidth}
+			\begin{block}{Hệ thống phân tích (\texttt{07\_analyze.py})}
+				\begin{itemize}
+					\item Tự chọn mô hình DL tốt nhất từ kết quả benchmark.
+					\item Tối ưu tham số nhiệt độ $T$ bằng LBFGS trên \texttt{val\_logits}, vẽ Reliability Diagram trước \& sau hiệu chỉnh.
+					\item Xuất 5 bảng lỗi theo điều kiện sinh học (\texttt{template\_ng}, \texttt{degradation}, \texttt{inhibitor}, \texttt{mix\_ratio}, \texttt{noc}) và bảng \texttt{confusion\_focus(3, 4)}.
+					\item Xuất bảng \& biểu đồ \texttt{Permutation Importance} (A) và \texttt{1D Saliency} (B).
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.49\textwidth}
+			\begin{block}{Kiểm thử tự động (\texttt{pytest -v tests})}
+				Toàn bộ \textbf{26/26 test case pass} (0 lỗi, 0 bỏ qua):
+				\begin{itemize}
+					\item \texttt{test\_data.py} (8 tests): Parse tên file PROVEDIt, lỗi \texttt{0.09GGF}, lọc \texttt{OL}, tiền xử lý.
+					\item \texttt{test\_splits.py} (3 tests): Đảm bảo zero group leakage cho split và k-fold.
+					\item \texttt{test\_features.py}, \texttt{test\_mac.py}, \texttt{test\_models.py}, \texttt{test\_train.py}, \texttt{test\_evaluate.py} (14 tests).
+					\item \texttt{test\_pipeline\_e2e.py} (1 smoke test): Chạy thông toàn bộ \texttt{00} $\rightarrow$ \texttt{07} + \texttt{benchmark}.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% =====================================================================
+% PHẦN 4: KẾT QUẢ THỰC NGHIỆM VÀ PHÂN TÍCH (SLIDES 36 - 48)
+% =====================================================================
+\section{Kết quả thực nghiệm và Phân tích}
+\hustsectionpage{PHẦN 4: KẾT QUẢ THỰC NGHIỆM VÀ PHÂN TÍCH}
+
+% SLIDE 37
+\begin{frame}{4.1. Phân bố dữ liệu thực tế PROVEDIt GlobalFiler}
+	\begin{figure}
+		\centering
+		\includegraphics[width=0.92\textwidth,height=0.58\textheight,keepaspectratio]{fig_data_distribution.png}
+	\end{figure}
+	\vspace{-0.3em}
+	\begin{itemize}
+		\small
+		\item Mất cân bằng lớp mạnh: \texttt{NoC=1} có 8.190 mẫu (80.3\%) với 50 \texttt{genotype\_set}; các lớp hỗn hợp \texttt{NoC=2..5} có 468--527 mẫu/lớp nhưng chỉ gồm \textbf{7--8 bộ \texttt{genotype\_set} độc lập} mỗi lớp.
+		\item Do chia theo nhóm, tập \texttt{test} mỗi lớp $2..5$ chứa 1--2 bộ người đóng góp hoàn toàn mới chưa từng gặp khi huấn luyện.
+	\end{itemize}
+\end{frame}
+
+% SLIDE 38
+\begin{frame}{4.2. Bảng tổng hợp Benchmark 7 mô hình ($\times$ 5 seeds)}
+	Kết quả đánh giá trên tập \textbf{Test thực tế} ($N_{\text{test}} = 1.703$ mẫu, không rò rỉ \texttt{genotype\_set}):
+	\vspace{0.2em}
+	\begin{table}
+		\centering
+		\scriptsize
+		\begin{tabular}{@{}llccccr@{}}
+			\toprule
+			\textbf{Mô hình} & \textbf{Biểu diễn} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{ECE} & \textbf{Train (s)} & \textbf{Infer (ms/mẫu)} \\
+			\midrule
+			\textbf{Random Forest} & A (47) & \textbf{0.9024 $\pm$ 0.0032} & \textbf{0.5636 $\pm$ 0.0156} & 0.0505 $\pm$ 0.0031 & 1.93 & 0.043 \\
+			\textbf{MLP} & A (47) & \textbf{0.8959 $\pm$ 0.0071} & \textbf{0.5395 $\pm$ 0.0234} & 0.0632 $\pm$ 0.0563 & 9.15 & 0.017 \\
+			\textbf{XGBoost} & A (47) & 0.8955 $\pm$ 0.0012 & 0.5361 $\pm$ 0.0046 & \textbf{0.0414 $\pm$ 0.0022} & 2.46 & 0.004 \\
+			\midrule
+			HybridNet & A + B & 0.8209 $\pm$ 0.0117 & 0.2339 $\pm$ 0.0305 & 0.1039 $\pm$ 0.0548 & 18.38 & 0.046 \\
+			MAC (Rule-based) & A (counts) & 0.4698 $\pm$ 0.0000 & 0.3217 $\pm$ 0.0000 & 0.5302 $\pm$ 0.0000 & 0.00 & 0.008 \\
+			CNN1D & B ($21\times 45$) & 0.6412 $\pm$ 0.0559 & 0.1805 $\pm$ 0.0157 & 0.2175 $\pm$ 0.0994 & 26.82 & 0.057 \\
+			SeqRNN (BiGRU) & B ($21\times 45$) & 0.6228 $\pm$ 0.0751 & 0.1765 $\pm$ 0.0193 & 0.2484 $\pm$ 0.0380 & 158.76 & 0.398 \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	\vspace{0.25em}
+	\begin{itemize}
+		\small
+		\item Nhóm mô hình dùng \textbf{Biểu diễn A} (\texttt{RF}, \texttt{MLP}, \texttt{XGBoost}) vượt trội hoàn toàn quy tắc \texttt{MAC} (+43\% Accuracy, +0.24 Macro-F1, giảm 10$\times$ sai số hiệu chỉnh ECE).
+		\item Trong nhóm Deep Learning, \textbf{MLP} đạt hiệu năng tốt nhất và tiệm cận sát \texttt{Random Forest} / \texttt{XGBoost}.
+	\end{itemize}
+\end{frame}
+
+% SLIDE 39
+\begin{frame}{4.3. Biểu đồ so sánh hiệu năng giữa 7 mô hình}
+	\begin{figure}
+		\centering
+		\includegraphics[width=0.98\textwidth,height=0.60\textheight,keepaspectratio]{fig_benchmark_comparison.png}
+	\end{figure}
+	\vspace{-0.2em}
+	\begin{itemize}
+		\small
+		\item Độ ổn định qua 5 seeds rất cao ở \texttt{XGBoost} ($\pm 0.0012$), \texttt{RF} ($\pm 0.0032$) và \texttt{MLP} ($\pm 0.0071$).
+		\item Các mô hình thuần Biểu diễn B (\texttt{CNN1D}, \texttt{SeqRNN}) có độ lệch chuẩn lớn và Macro-F1 thấp ($\approx 0.18$) do tính thưa cực cao của ma trận allele ($>90\%$ giá trị bằng 0).
+	\end{itemize}
+\end{frame}
+
+% SLIDE 40
+\begin{frame}{4.4. Ma trận nhầm lẫn và hiệu năng từng lớp NoC}
+	\begin{figure}
+		\centering
+		\includegraphics[width=0.90\textwidth,height=0.58\textheight,keepaspectratio]{fig_confusion_matrix.png}
+	\end{figure}
+	\vspace{-0.25em}
+	\begin{itemize}
+		\small
+		\item Cả \texttt{Random Forest} và \texttt{MLP} phân tách cực tốt \textbf{NoC=1} ($99.7\%$) và \textbf{NoC=2} ($87.5\%$).
+		\item Độ khó tăng mạnh ở vùng hỗn hợp phức tạp \textbf{NoC=3, 4, 5}: các lỗi gần như chỉ xảy ra giữa các lớp liền kề ($|y - \hat{y}| = 1$).
+	\end{itemize}
+\end{frame}
+
+% SLIDE 41
+\begin{frame}{4.5. Phân tích chuyên sâu sự nhầm lẫn NoC 3 vs NoC 4}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Thống kê cặp lớp NoC 3 vs NoC 4 (MLP tốt nhất)}
+				\centering
+				\scriptsize
+				\begin{tabular}{@{}lcc@{}}
+					\toprule
+					\textbf{Nhãn thật $\backslash$ Dự đoán} & \textbf{Đoán NoC = 3} & \textbf{Đoán NoC = 4} \\
+					\midrule
+					\textbf{Thật NoC = 3} ($n=99$) & \textbf{63} (63.6\%) & 2 (2.0\%) \\
+					\textbf{Thật NoC = 4} ($n=101$) & \textbf{51} (50.5\%) & \textbf{1} (1.0\%) \\
+					\bottomrule
+				\end{tabular}
+				\vspace{0.3em}
+				\begin{itemize}
+					\item Độ chính xác riêng cặp 3--4: \textbf{54.7\%}.
+					\item Tỷ lệ nhầm lẫn chéo cặp 3--4: \textbf{45.3\%}.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.49\textwidth}
+			\begin{alertblock}{Nguyên nhân sinh học \& dữ liệu}
+				\begin{enumerate}
+					\item \textbf{Tỷ lệ trộn lệch ở tập test NoC=4:} Toàn bộ 101 mẫu NoC=4 trong test có tỷ lệ \texttt{1;1;4;1} (một người đóng góp trội gấp 4 lần 3 người kia) $\rightarrow$ dễ mất đỉnh người phụ, số đỉnh quan sát tụt về mức của 3 người.
+					\item \textbf{Allele Sharing bão hòa:} Khi số người $\ge 4$, xác suất trùng allele giữa các cá thể rất lớn.
+					\item \textbf{Cỡ nhóm nhỏ:} Lớp NoC=4 chỉ có 8 nhóm \texttt{genotype\_set} độc lập trong toàn bộ tập dữ liệu.
+				\end{enumerate}
+			\end{alertblock}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 42
+\begin{frame}{4.6. Hiệu chỉnh xác suất (Calibration) \& Reliability Diagram}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\begin{figure}
+				\centering
+				\includegraphics[width=0.92\textwidth,height=0.52\textheight,keepaspectratio]{reliability_before.png}
+			\end{figure}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{figure}
+				\centering
+				\includegraphics[width=0.92\textwidth,height=0.52\textheight,keepaspectratio]{reliability_after.png}
+			\end{figure}
+		\end{column}
+	\end{columns}
+	\vspace{-0.2em}
+	\begin{block}{Nhận xét về độ tin cậy xác suất (MLP -- seed 46)}
+		\small
+		Mô hình MLP tốt nhất có độ hiệu chỉnh ban đầu rất tốt ($\text{ECE}_{\text{before}} = \mathbf{0.0119}$); tối ưu Temperature Scaling trên tập \texttt{val} cho $T = \mathbf{1.040}$ ($\approx 1.0$, $\text{ECE}_{\text{after}} = 0.0131$), chứng tỏ xác suất dự đoán bám sát độ chính xác thực tế.
+	\end{block}
+\end{frame}
+
+% SLIDE 43
+\begin{frame}{4.7. Phân tích lỗi theo điều kiện sinh học}
+	\begin{figure}
+		\centering
+		\includegraphics[width=0.98\textwidth,height=0.56\textheight,keepaspectratio]{fig_error_factors.png}
+	\end{figure}
+	\vspace{-0.25em}
+	\begin{itemize}
+		\small
+		\item \textbf{Chất ức chế (Humic acid):} Độ chính xác giảm rõ rệt từ \textbf{91.5\%} (không ức chế) xuống \textbf{81.9\%--85.9\%} khi có Humic 15--35 $\mu$L.
+		\item \textbf{Suy thoái (Degradation):} Siêu âm cường độ mạnh (\texttt{Sonication\_30}) làm accuracy sụt mạnh nhất xuống \textbf{56.3\%}, kế đến là \texttt{UV\_105} (84.6\%) và \texttt{DNase\_d} (87.9\%).
+		\item \textbf{Nồng độ DNA (\texttt{template\_ng}):} Nhóm $>0.5$ ng có accuracy thấp hơn (69.6\%) do tập trung nhiều mẫu hỗn hợp NoC=3..5, trong khi nhóm $\le 0.05$ ng chủ yếu là mẫu đơn nguồn NoC=1 (99.5\%).
+	\end{itemize}
+\end{frame}
+
+% SLIDE 44
+\begin{frame}{4.8. Giải thích Biểu diễn A: Permutation Importance}
+	\begin{columns}[T]
+		\begin{column}{0.58\textwidth}
+			\begin{figure}
+				\centering
+				\includegraphics[width=\textwidth,height=0.66\textheight,keepaspectratio]{permutation_importance.png}
+			\end{figure}
+		\end{column}
+		\begin{column}{0.40\textwidth}
+			\begin{block}{Diễn giải theo tri thức pháp y}
+				\small
+				\begin{itemize}
+					\item \textbf{Top 1: \texttt{n\_loci\_ge3} (+0.161):} Số locus có $\ge 3$ allele là tín hiệu trực tiếp nhất phân biệt hỗn hợp với mẫu đơn nguồn và đo độ phức tạp hỗn hợp.
+					\item \textbf{\texttt{stutter\_count} (+0.117) \& \texttt{stutter\_ratio} (+0.100):} Giúp mô hình phân biệt đỉnh giả stutter với allele phụ thật.
+					\item \textbf{\texttt{mac} (+0.109), \texttt{log\_total\_rfu} (+0.081), \texttt{phr\_locus\_minmax\_mean} (+0.074):} Khớp chặt chẽ lý thuyết sinh học STR!
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 45
+\begin{frame}{4.9. Giải thích Biểu diễn B (1D Saliency) \& So sánh A vs B}
+	\begin{columns}[T]
+		\begin{column}{0.54\textwidth}
+			\begin{figure}
+				\centering
+				\includegraphics[width=\textwidth,height=0.66\textheight,keepaspectratio]{saliency_1d_loci.png}
+			\end{figure}
+		\end{column}
+		\begin{column}{0.44\textwidth}
+			\begin{block}{Top locus đóng góp (1D Saliency)}
+				\small
+				Các locus có độ nhạy gradient cao nhất gồm \texttt{D19S433}, \texttt{D5S818}, \texttt{D1S1656}, \textbf{\texttt{SE33}}, \texttt{D10S1248} và \texttt{D21S11} -- đều là các locus đa hình cao và ổn định trong GlobalFiler.
+			\end{block}
+			\begin{alertblock}{Vì sao Biểu diễn A vượt trội Biểu diễn B?}
+				\small
+				\begin{itemize}
+					\item Ma trận B $(21 \times 45 = 945$ ô) rất thưa ($>90\%$ bằng 0) trong khi mỗi lớp hỗn hợp chỉ có 7--8 nhóm \texttt{genotype\_set}.
+					\item Mô hình B dễ học nhầm vị trí allele cụ thể thay vì đếm số đỉnh bất biến hoán vị như Biểu diễn A.
+				\end{itemize}
+			\end{alertblock}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% SLIDE 46
+\begin{frame}{4.10. Tổng kết, Hạn chế và Hướng phát triển}
+	\begin{columns}[T]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Kết quả đạt được}
+				\begin{itemize}
+					\item Xây dựng hoàn chỉnh pipeline 7 bước chuẩn khoa học, chống rò rỉ dữ liệu, 26/26 kiểm thử tự động pass.
+					\item Thực nghiệm thành công trên toàn bộ \textbf{10.195 mẫu PROVEDIt GlobalFiler} thật.
+					\item \textbf{Random Forest} (90.24\% Acc, 0.564 F1), \textbf{MLP} (89.59\%, 0.539 F1, ECE 0.012) và \textbf{XGBoost} (89.55\%, 0.536 F1) vượt xa MAC (46.98\%).
+					\item Kết quả giải thích (Permutation Importance, 1D Saliency) nhất quán cao với kiến thức di truyền pháp y.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.49\textwidth}
+			\begin{block}{Hạn chế \& Hướng phát triển tiếp theo}
+				\begin{enumerate}
+					\item \textbf{Đánh giá 5-fold Group CV:} Tận dụng \texttt{folds.csv} để giảm phương sai khi số nhóm \texttt{genotype\_set} mỗi lớp 2--5 chỉ có 7--8 nhóm.
+					\item \textbf{Thử nghiệm gộp lớp $4+$ (\texttt{merge\_5\_into\_4}):} Đánh giá bài toán thực dụng $\{1, 2, 3, 4+\}$ vốn rất phổ biến trong thực tế giám định.
+					\item \textbf{Cải tiến Biểu diễn B:} Nén trục allele theo chiều cao RFU giảm dần hoặc dùng kiến trúc bất biến hoán vị (\textbf{DeepSets / Transformer theo locus}) kết hợp trọng số lớp mềm ($\sqrt{w_c}$).
+					\item \textbf{Đa bộ kit:} Mở rộng kiểm chứng sang \texttt{IdentifilerPlus} và \texttt{PowerPlex 16 HS}.
+				\end{enumerate}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% =====================================================================
+% TÀI LIỆU THAM KHẢO, LIÊN HỆ & CẢM ƠN (SLIDES 47 - 49)
+% =====================================================================
+\useStyleLogoOnly
+\setbeamertemplate{bibliography item}[text]
+
+\begin{frame}[allowframebreaks]{Tài liệu tham khảo}
+	\scriptsize
+	\begin{thebibliography}{99}
+		\bibitem{provedit}
+		L. E. Alfonse, A. D. Garrett, D. S. Lun, K. R. Duffy, and C. M. Grgicak,
+		``A large-scale dataset of single and mixed-source short tandem repeat profiles to inform human identification strategies: PROVEDIt,''
+		\emph{Forensic Science International: Genetics}, vol. 32, pp. 62--70, 2018.
+
+		\bibitem{pace2019}
+		M. A. Marciano and J. D. Adelman,
+		``PACE: Automated artifact identification and number of contributors estimation using machine learning,''
+		\emph{Forensic Science International: Genetics}, vol. 27, pp. 82--91, 2017.
+
+		\bibitem{breiman2001}
+		L. Breiman,
+		``Random Forests,''
+		\emph{Machine Learning}, vol. 45, no. 1, pp. 5--32, 2001.
+
+		\bibitem{xgboost}
+		T. Chen and C. Guestrin,
+		``XGBoost: A Scalable Tree Boosting System,''
+		in \emph{Proceedings of the 22nd ACM SIGKDD}, pp. 785--794, 2016.
+
+		\bibitem{goodfellow}
+		I. Goodfellow, Y. Bengio, and A. Courville,
+		\emph{Deep Learning}, MIT Press, 2016.
+
+		\bibitem{guo2017}
+		C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger,
+		``On Calibration of Modern Neural Networks,''
+		in \emph{Proceedings of the 34th ICML}, pp. 1321--1330, 2017.
+
+		\bibitem{proveditweb}
+		Laboratory for Forensic Technology Development \& Integration (LFTDI), Rutgers University--Camden,
+		``PROVEDIt Database,'' \url{https://lftdi.camden.rutgers.edu/provedit/}.
+
+		\bibitem{pytorch}
+		PyTorch Foundation,
+		``PyTorch Documentation,'' \url{https://pytorch.org/docs/stable/index.html}.
+	\end{thebibliography}
+\end{frame}
+
+% SLIDE 48: TRANG LIÊN HỆ
+\hustcontactpage{\hfill THÔNG TIN LIÊN HỆ \hfill}{
+	\textbf{Đề tài:} Ước lượng NoC trong hỗn hợp ADN STR (PROVEDIt) \\
+	\textbf{Sinh viên thực hiện:} \textit{[Điền họ tên -- MSSV]} \\
+	\textbf{Giảng viên hướng dẫn:} \textit{[Điền họ tên GVHD]} \\
+	\vspace{0.4cm}
+	\begin{itemize}
+		\item \textbf{Đơn vị:} Đại học Bách khoa Hà Nội (HUST)
+		\item \textbf{Email:} \textit{[email@sis.hust.edu.vn]}
+		\item \textbf{Mã nguồn:} \texttt{noc\_project} (Pipeline 01--07 + Benchmark + Pytest)
+	\end{itemize}
+	\vspace{0.6cm}
+	\textit{Xin chân thành cảm ơn Quý Thầy/Cô và Hội đồng đã lắng nghe!}
+}
+
+% SLIDE 49: TRANG KẾT THÚC
+\hidePageNumber
+\hustthankyou
+
+\end{document}
