@@ -1,49 +1,53 @@
-# NoC Estimation in STR DNA Mixtures (PROVEDIt) – Classical ML & Deep Learning
+# Ước lượng số người đóng góp (NoC) trong hỗn hợp ADN STR bằng học sâu
 
-Dự án ước lượng số người đóng góp (**Number of Contributors – NoC**) trong hỗn hợp ADN STR theo định dạng **PROVEDIt**, so sánh 3 baseline (`MAC`, `RandomForest`, `XGBoost`) với 4 mô hình Deep Learning (`MLP`, `CNN1D`, `SeqRNN`, `HybridNet`).
+Dự đoán số người (1–5) có ADN trong một hồ sơ STR, trên dữ liệu thật PROVEDIt GlobalFiler. Bảy phương pháp được so sánh
+trên **những người mô hình chưa từng gặp**: quy tắc MAC, học máy (LDA, Random Forest) và học sâu (CNN1D, TAWSEEM, deepNoC
+rút gọn, DeepSets).
 
-## Cấu trúc
+## Kết quả
+
+Balanced accuracy; đoán bừa được 0,200. Kết quả chính là cột "Tách hẳn theo người".
+
+| Phương pháp | Tách hẳn theo người | KTC 95% | Theo bộ người | Ngẫu nhiên theo hồ sơ |
+|---|---|---|---|---|
+| DeepSets | 0,613 | 0,556–0,675 | 0,662 | 0,845 |
+| LDA | 0,603 | 0,532–0,683 | 0,595 | 0,813 |
+| MAC + lọc stutter | 0,596 | 0,565–0,626 | 0,596 | 0,596 |
+| Random Forest | 0,591 | 0,526–0,672 | 0,567 | 0,864 |
+| TAWSEEM | 0,582 | 0,537–0,634 | 0,589 | 0,652 |
+| deepNoC rút gọn | 0,519 | 0,474–0,565 | 0,472 | 0,895 |
+| CNN1D | 0,352 | 0,311–0,394 | 0,246 | 0,957 |
+
+- DeepSets có điểm cao nhất, nhưng chênh lệch với MAC có KTC 95% từ −0,050 đến 0,089: chưa thể nói DeepSets hơn MAC.
+- CNN1D đứng đầu khi chia ngẫu nhiên và đứng cuối trên người mới. Cột cuối chỉ để cho thấy mức lạc quan, không dùng làm kết quả.
+- Phần hỗn hợp chỉ có 30 bộ người, nên các khoảng tin cậy rộng.
+- TAWSEEM và deepNoC được dựng lại theo bài báo. deepNoC là bản rút gọn, không học trước trên hồ sơ mô phỏng, nên điểm ở
+  đây không đại diện cho công cụ gốc.
+
+Bảng đầy đủ: `benchmark/results/`. Báo cáo: `docs/Bao_cao_NoC_PROVEDIt.docx`. Slide: `slide/Slide_NoC_PROVEDIt.tex`.
+
+## Chạy lại
+
 ```
-configs/             cấu hình (default.yaml)
-data/raw/PROVEDIt/   đặt dữ liệu gốc PROVEDIt ở đây (hoặc tạo dữ liệu giả lập bằng bước 00)
-data/interim/        bảng peak & metadata đã parse (peaks.parquet, meta.parquet)
-data/processed/      dữ liệu đã lọc AT + chuẩn hóa + biểu diễn A (features_A.parquet) & B (matrix_B.npz)
-data/splits/         file chia train/val/test và 5-fold theo nhóm genotype_set (chống data leakage)
-src/noc/             mã nguồn chính (data, features, models, train, evaluate, utils)
-scripts/             pipeline tuần tự 00 -> 07
-benchmark/           chạy so sánh toàn bộ baseline + DL qua nhiều seed (mean ± std)
-outputs/             checkpoints, logs, figures, tables
-tests/               unit test và end-to-end test (pytest)
+pip install -r requirements.txt
+make all        # hoặc chạy lần lượt scripts/00 -> 09
+make test
 ```
 
-## Cài đặt môi trường
-Môi trường `.venv` (Python 3.12) được quản lý bằng `uv`:
-```powershell
-uv venv --python 3.12 .venv
-uv pip install --python .venv\Scripts\python.exe -r requirements.txt
-```
-Kích hoạt môi trường trước khi chạy (hoặc gọi trực tiếp `.venv\Scripts\python.exe`):
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
+| Bước | Việc |
+|---|---|
+| `00_download_data` | tải PROVEDIt, kiểm tra SHA-256 |
+| `01_parse_data`, `02_preprocess` | đọc bảng đỉnh, ngưỡng 50 RFU, gắn cờ stutter |
+| `03_build_features`, `04_make_splits` | các biểu diễn đầu vào, các fold |
+| `05_run_cv` | nested CV, chọn `--protocol` và `--models` |
+| `06_evaluate`, `07_analyze`, `07b_training_curves` | bảng, kiểm định, phân tích, đường cong huấn luyện |
+| `08_figures`, `09_illustrations` | biểu đồ kết quả, hình minh họa sinh học và thuật toán |
 
-## Quy trình chạy
-1. **Chuẩn bị dữ liệu**:
-   - **Dữ liệu thật**: Tải bộ PROVEDIt và đặt các file CSV GeneMapper HID vào `data/raw/PROVEDIt/`.
-   - **Hoặc dùng dữ liệu giả lập** để kiểm thử luồng:
-     ```powershell
-     python scripts/00_generate_synthetic.py
-     ```
-2. **Chạy pipeline tuần tự**:
-   ```powershell
-   python scripts/01_parse_data.py                # parse PROVEDIt -> data/interim
-   python scripts/02_preprocess.py                # áp AT, loại AMEL, giữ height gốc + tạo height_norm
-   python scripts/03_make_splits.py               # chia theo nhóm genotype_set + assert_no_leakage
-   python scripts/04_build_features.py            # tạo biểu diễn A và B (allele_index chỉ fit trên train)
-   python scripts/05_train_baselines.py           # MAC, RandomForest, XGBoost -> outputs/tables/baselines.csv
-   python scripts/06_train_dl.py --model cnn1d    # mlp | cnn1d | rnn | hybrid
-   python benchmark/run_benchmark.py              # chạy tất cả 7 mô hình x 5 seeds -> benchmark/results/
-   python scripts/07_analyze.py                   # calibration, error analysis, permutation importance, 1D saliency
-   pytest -v tests                                # chạy toàn bộ unit & e2e test
-   ```
-   (Hoặc dùng các lệnh tương ứng trong `Makefile`: `make synthetic`, `make parse`, `make preprocess`, `make split`, `make features`, `make baselines`, `make train MODEL=cnn1d`, `make benchmark`, `make analyze`, `make test`.)
+Các protocol: `donor` (tách hẳn theo người, kết quả chính), `group` (theo bộ người), `random` (theo hồ sơ), `sets2` và
+`sets4` (giới hạn số bộ người khi huấn luyện). `05_run_cv` mất khoảng ba giờ trên RTX 2050 khi chạy song song.
+
+Báo cáo và slide lấy số từ các bảng CSV (`make docs`). Nếu kết quả đổi tới mức phần chữ không còn đúng, hai script sinh
+tài liệu sẽ dừng và nêu nhận định cần viết lại. Công thức dùng chung nằm ở `docs/equations.py`. Mục lục trong Word: bấm F9
+để cập nhật số trang.
+
+Dữ liệu và cách chặn dữ liệu giả lập: xem `DATA_README.md`. Kết quả cũ nằm ở `archive/` và không còn giá trị.

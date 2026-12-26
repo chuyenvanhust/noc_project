@@ -1,82 +1,47 @@
-from pathlib import Path
 import numpy as np
-import pandas as pd
-import torch
 
-from noc.evaluate.calibration import (
-    expected_calibration_error,
-    apply_temperature,
-    fit_temperature,
-    plot_reliability,
-)
-from noc.evaluate.error_analysis import error_by_factor, confusion_focus
-from noc.evaluate.explain import permutation_importance_features, saliency_1d
-from noc.models.cnn1d import CNN1D
-from noc.models.sklearn_baselines import build_random_forest
+from noc.evaluate.calibration import apply_temperature, expected_calibration_error, fit_temperature
+from noc.evaluate.summary import bootstrap_balanced_acc, metrics, noc_adjusted_accuracy
 
 
-def test_calibration_temperature_and_plot(tmp_path: Path):
+def test_temperature_fixes_overconfidence():
     rng = np.random.default_rng(42)
-    y = rng.integers(0, 4, size=200)
-    # Overconfident logits (scaled by 5.0)
-    logits = rng.normal(0, 1.0, size=(200, 4))
-    logits[np.arange(200), y] += 1.5
-    overconfident_logits = logits * 5.0
-
-    probs_before = apply_temperature(overconfident_logits, 1.0)
-    ece_before = expected_calibration_error(probs_before, y)
-
-    T = fit_temperature(overconfident_logits, y)
-    assert T > 1.0
-    probs_after = apply_temperature(overconfident_logits, T)
-    ece_after = expected_calibration_error(probs_after, y)
-    assert ece_after < ece_before
-
-    fig_path = tmp_path / "reliability.png"
-    plot_reliability(probs_after, y, fig_path, n_bins=10)
-    assert fig_path.exists() and fig_path.stat().st_size > 0
+    y = rng.integers(0, 4, 400)
+    z = rng.normal(size=(400, 4))
+    z[np.arange(400), y] += 1.5
+    T = fit_temperature(z * 5, y)
+    assert T > 2
+    assert expected_calibration_error(apply_temperature(z * 5, T), y) < expected_calibration_error(apply_temperature(z * 5, 1), y)
 
 
-def test_error_analysis_and_confusion_focus():
-    meta = pd.DataFrame(
-        {
-            "sample_id": [f"s{i}" for i in range(6)],
-            "template_ng": [0.03, 0.1, 0.2, 0.4, 0.8, 1.0],
-            "degradation": ["none", "none", "DNase_c", "DNase_c", "UV_60", "UV_60"],
-            "noc": [1, 2, 3, 3, 4, 4],
-        }
-    )
-    y_true = np.array([1, 2, 3, 3, 4, 4])
-    y_pred = np.array([1, 2, 3, 4, 3, 4])
-
-    by_deg = error_by_factor(meta, y_true, y_pred, "degradation")
-    assert set(by_deg.columns) >= {"group", "n_samples", "accuracy", "error_rate"}
-    assert by_deg.loc[by_deg["group"] == "none", "accuracy"].iloc[0] == 1.0
-
-    by_tpl = error_by_factor(meta, y_true, y_pred, "template_ng")
-    assert len(by_tpl) >= 2
-
-    cf = confusion_focus(y_true, y_pred, a=3, b=4)
-    assert cf["a_as_a"] == 1
-    assert cf["a_as_b"] == 1
-    assert cf["b_as_a"] == 1
-    assert cf["b_as_b"] == 1
-    assert cf["pair_accuracy"] == 0.5
+def test_metrics_expose_the_majority_classifier():
+    y = np.array([0] * 80 + [1, 2, 3, 4] * 5)
+    m = metrics(np.tile([1.0, 0, 0, 0, 0], (100, 1)), y)
+    assert np.isclose(m["accuracy"], 0.8)
+    assert np.isclose(m["balanced_acc"], 0.2) and m["mixture_acc"] == 0
 
 
-def test_explainability_permutation_and_saliency():
+def test_cluster_bootstrap_is_wider_than_treating_profiles_as_independent():
     rng = np.random.default_rng(0)
-    X = rng.normal(size=(80, 4))
-    # Feature 0 strongly determines class
-    y = (X[:, 0] > 0).astype(int)
-    rf = build_random_forest(n_estimators=20, random_state=0).fit(X, y)
+    y = np.repeat(np.arange(5), 200)
+    groups = np.arange(1000) // 40
+    good = rng.random(25)[groups] > 0.4  # cả nhóm cùng đúng hoặc cùng sai
+    probs = np.eye(5)[np.where(good, y, (y + 1) % 5)][None]
+    clustered = bootstrap_balanced_acc(probs, y, groups, 500, 0)
+    naive = bootstrap_balanced_acc(probs, y, np.arange(1000), 500, 0)
+    assert clustered.std() > 3 * naive.std()
+    assert abs(clustered.mean() - good.mean()) < 0.05
 
-    imp = permutation_importance_features(rf, X, y, ["signal", "n1", "n2", "n3"], n_repeats=3, seed=0)
-    assert imp.iloc[0]["feature"] == "signal"
-    assert imp.iloc[0]["importance_mean"] > imp.iloc[-1]["importance_mean"]
 
-    cnn = CNN1D(in_channels=6, n_classes=4, channels=(8,), kernel=3, dropout=0.0)
-    x = torch.randn(6, 10)
-    sal = saliency_1d(cnn, x, target_class=2, device="cpu")
-    assert sal.shape == (6,)
-    assert np.all(sal >= 0)
+def test_noc_adjusted_accuracy_removes_composition_effect():
+    y = np.array([1] * 90 + [2] * 10 + [1] * 10 + [2] * 90)
+    f = np.array(["a"] * 100 + ["b"] * 100)
+    correct = (y == 1).astype(float)  # chỉ phụ thuộc NoC
+    assert noc_adjusted_accuracy(correct, y, f, "a", [1, 2])[0] == noc_adjusted_accuracy(correct, y, f, "b", [1, 2])[0]
+
+
+def test_holm_correction_matches_a_known_example():
+    from noc.evaluate.summary import holm, paired_p
+
+    assert np.allclose(holm(np.array([0.01, 0.04, 0.03])), [0.03, 0.06, 0.06])
+    assert paired_p(np.ones(100)) == 0.01 and paired_p(np.r_[np.ones(50), -np.ones(50)]) == 1.0

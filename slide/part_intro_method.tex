@@ -1,0 +1,188 @@
+% Phần 1–3: bài toán và cơ sở sinh học, tổng quan kĩ thuật, dữ liệu và thuật toán (không phụ thuộc kết quả)
+\section{Bài toán và cơ sở sinh học}
+\hustsectionpage{PHẦN 1: BÀI TOÁN VÀ CƠ SỞ SINH HỌC}
+
+\begin{frame}{Vết ADN này là của bao nhiêu người?}
+	\begin{columns}[T]
+		\begin{column}{0.50\textwidth}
+			\begin{itemize}
+				\item Mẫu hiện trường thường chứa ADN của nhiều người trộn lẫn.
+				\item Máy đo trả về \textbf{hồ sơ STR}: một bảng các đỉnh tín hiệu.
+				\item Bài toán: từ bảng đỉnh, đoán \textbf{số người đóng góp} $\text{NoC} \in \{1,2,3,4,5\}$.
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.46\textwidth}
+			\begin{alertblock}{Đoán sai thì sao?}
+				\begin{itemize}
+					\item \textbf{Thiếu:} có thể loại nhầm một người có mặt trong mẫu.
+					\item \textbf{Thừa:} kết luận kém chắc chắn hơn, tính toán lâu hơn.
+				\end{itemize}
+			\end{alertblock}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{Mỗi người có tối đa hai allele ở một locus}
+	\centering
+	\includegraphics[width=0.94\textwidth,height=0.62\textheight,keepaspectratio]{ill_dna.png}
+\end{frame}
+
+\begin{frame}{GlobalFiler đo 21 locus trên nhiễm sắc thể thường}
+	\centering
+	\includegraphics[width=0.94\textwidth,height=0.62\textheight,keepaspectratio]{ill_karyotype.png}
+
+	{\scriptsize Vị trí theo bộ gen hg38 \cite{ucsc}; tâm động vẽ gần đúng.}
+\end{frame}
+
+\begin{frame}{Từ mẫu ADN đến bảng đỉnh}
+	\centering
+	\includegraphics[width=0.96\textwidth,height=0.44\textheight,keepaspectratio]{ill_workflow.png}
+	\vspace{0.2cm}
+	\begin{itemize}
+		\item PCR nhân bản các đoạn STR qua 29 chu kỳ.
+		\item Điện di tách các đoạn theo kích thước, nên mỗi allele hiện thành một đỉnh.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Càng nhiều người, mỗi locus càng nhiều đỉnh}
+	\centering
+	\includegraphics[width=0.92\textwidth,height=0.58\textheight,keepaspectratio]{ill_epg.png}
+
+	{\small Hai hồ sơ thật trong PROVEDIt. Hồ sơ ba người có tới 5 allele ở D16S539, nhưng CSF1PO chỉ có 2.}
+\end{frame}
+
+\begin{frame}{Bốn hiện tượng khiến không thể chỉ đếm đỉnh}
+	\centering
+	\includegraphics[width=0.96\textwidth,height=0.46\textheight,keepaspectratio]{ill_challenges.png}
+	\vspace{0.2cm}
+	\begin{itemize}
+		\item Ba hiện tượng làm mất đỉnh, một hiện tượng tạo thêm đỉnh.
+		\item Lý tưởng thì $K$ người cho $2K$ đỉnh ở mỗi locus; thực tế hiếm khi như vậy.
+	\end{itemize}
+\end{frame}
+
+\section{Tổng quan kĩ thuật}
+\hustsectionpage{PHẦN 2: TỔNG QUAN KĨ THUẬT}
+
+\begin{frame}{Bốn hướng ước lượng số người đóng góp}
+	\centering
+	\small
+	\begin{tabular}{@{}lp{3.9cm}p{3.5cm}l@{}}
+		\toprule
+		\textbf{Hướng} & \textbf{Cách đọc hồ sơ} & \textbf{Hạn chế} & \textbf{Đại diện} \\
+		\midrule
+		Quy tắc đếm & đếm allele từng locus & đoán thiếu khi trùng allele & MAC \\
+		Xác suất & xác suất sinh ra hồ sơ với từng NoC & chậm, cần hiệu chỉnh & NOCIt \cite{nocit} \\
+		Học máy & đặc trưng tổng hợp & phụ thuộc đặc trưng & PACE \cite{pace,pacegf}, cây \cite{kruijver} \\
+		Học sâu & học từ đỉnh hoặc tín hiệu thô & dễ học thuộc & TAWSEEM, deepNoC \\
+		\bottomrule
+	\end{tabular}
+\end{frame}
+
+\begin{frame}{SOTA đạt trên 0,90, nhưng trên những người đã gặp}
+	\begin{columns}[T]
+		\begin{column}{0.52\textwidth}
+			\centering
+			\small
+			\begin{tabular}{@{}lr@{}}
+				\toprule
+				\textbf{Công bố trên PROVEDIt} & \textbf{Balanced acc.} \\
+				\midrule
+				smartNOC, chia ngẫu nhiên & 0,944 \\
+				deepNoC, chia theo hồ sơ & 0,907 \\
+				\textbf{smartNOC, người mới} & \textbf{0,506} \\
+				\bottomrule
+			\end{tabular}
+
+			\vspace{0.2cm}
+			{\scriptsize Nguồn: Fu et al., FSI: Genetics, 2026 \cite{smartnoc}}
+		\end{column}
+		\begin{column}{0.44\textwidth}
+			\begin{alertblock}{Vì sao giảm mạnh?}
+				PROVEDIt chỉ có \textbf{50 người}. Chia ngẫu nhiên thì cùng một người nằm ở cả hai phía, nên mạng có thể \textbf{nhớ người} thay vì \textbf{đếm người}.
+			\end{alertblock}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{Bảy phương pháp, trong đó bốn là học sâu}
+	\centering
+	\includegraphics[width=0.94\textwidth,height=0.54\textheight,keepaspectratio]{ill_overview.png}
+	\begin{itemize}
+		\item TAWSEEM và deepNoC lấy từ bài đã công bố, chạy được trên GPU 4 GB.
+	\end{itemize}
+\end{frame}
+
+\section{Dữ liệu và thuật toán}
+\hustsectionpage{PHẦN 3: DỮ LIỆU VÀ THUẬT TOÁN}
+
+\begin{frame}{Nhiều hồ sơ, nhưng chỉ 30 bộ người cho hỗn hợp}
+	\centering
+	\includegraphics[width=0.80\textwidth,height=0.48\textheight,keepaspectratio]{fig_dataset.png}
+	\begin{itemize}
+		\item 10.195 hồ sơ thật từ PROVEDIt \cite{provedit,proveditweb}; còn 10.092 sau ngưỡng 50 RFU. Không dùng dữ liệu mô phỏng.
+		\item Đánh dấu stutter khi: $\eqStutter$
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{MAC: đếm allele ở locus đông nhất}
+	\centering
+	\includegraphics[width=0.88\textwidth,height=0.40\textheight,keepaspectratio]{ill_alg_mac.png}
+	\[ \eqMac \]
+	\begin{itemize}
+		\item Bỏ qua chiều cao đỉnh và 20 locus còn lại; cần 9 allele ở một locus mới đoán được 5 người.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{LDA và Random Forest: học từ 51 đặc trưng}
+	\centering
+	\includegraphics[width=0.86\textwidth,height=0.42\textheight,keepaspectratio]{ill_alg_ml.png}
+	{\small
+	\[ \text{LDA:}\ \ \eqLda \]
+	\[ \text{Random Forest:}\ \ \eqRf, \qquad T = 300 \]}
+\end{frame}
+
+\begin{frame}{CNN1D: quét hồ sơ như một bức ảnh}
+	\centering
+	\includegraphics[width=0.92\textwidth,height=0.40\textheight,keepaspectratio]{ill_alg_cnn.png}
+	{\small \[ \eqCnn \]}
+	\begin{itemize}
+		\item Thấy được stutter nằm sát đỉnh thật. Nhưng vị trí cột chính là tên allele, nên dễ nhớ người.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{TAWSEEM (2022): đoán từng locus rồi gộp lại}
+	\centering
+	\includegraphics[width=0.90\textwidth,height=0.42\textheight,keepaspectratio]{ill_alg_tawseem.png}
+	{\small \[ \eqTawPool \]}
+	\begin{itemize}
+		\item Cấu hình mạng theo Bảng 5 của bài gốc \cite{tawseem}; bài không nêu cách gộp locus nên đây là lựa chọn của đồ án.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{deepNoC (2026) rút gọn: đọc theo ba tầng như chuyên gia}
+	\centering
+	\includegraphics[width=0.90\textwidth,height=0.42\textheight,keepaspectratio]{ill_alg_deepnoc.png}
+	{\footnotesize \[ \eqNocLoss \]}
+	\begin{itemize}
+		\item Khác bản gốc \cite{deepnoc}: mạng nhỏ hơn và không học trước trên 100.000 hồ sơ mô phỏng.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{DeepSets: đếm trên tập đỉnh ẩn danh}
+	\centering
+	\includegraphics[width=0.90\textwidth,height=0.44\textheight,keepaspectratio]{ill_alg_deepsets.png}
+	{\small \[ \eqSet \]}
+	\begin{itemize}
+		\item Dựa trên kiến trúc Deep Sets \cite{deepsets}; không thấy tên allele hay kích thước đoạn.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Kết quả chính đo trên người hoàn toàn mới}
+	\centering
+	\includegraphics[width=0.90\textwidth,height=0.50\textheight,keepaspectratio]{ill_splits.png}
+	\begin{itemize}
+		\item 30 lần kiểm thử, mỗi lần một bộ hỗn hợp; lặp 3 lần. Mọi lựa chọn chỉ dùng tập huấn luyện.
+		\item Thước đo: $\eqBa$. Đoán bừa được 0,20.
+	\end{itemize}
+\end{frame}

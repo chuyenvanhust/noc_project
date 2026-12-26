@@ -1,5 +1,4 @@
 seed: 42
-seeds: [42, 43, 44, 45, 46]        # dùng cho benchmark (mean ± std)
 
 paths:
   raw: data/raw/PROVEDIt_1-5-Person CSVs Filtered/PROVEDIt_1-5-Person CSVs Filtered_3500_GF29cycles
@@ -8,33 +7,43 @@ paths:
   splits: data/splits
   outputs: outputs
 
-data:
-  kit: GlobalFiler                 # GlobalFiler | IdentifilerPlus | PowerPlex16HS | PowerPlexFusion6C | all
-  pcr_cycles: 29
-  analytical_threshold: 50         # RFU
-  drop_locus: [AMEL, DYS391, Yindel] # loại marker giới tính/Y, giữ 21 autosomal STR loci
-  noc_classes: [1, 2, 3, 4, 5]     # gộp thành [1,2,3,4] (4+) nếu bật merge_5_into_4: true
-  merge_5_into_4: false
-  rfu_norm: log1p                  # log1p | total | none
+source:                            # nguồn dữ liệu thật duy nhất được chấp nhận
+  url: https://lftdi.camden.rutgers.edu/repository/PROVEDIt_1-5-Person%20CSVs%20Filtered.zip
+  archive: data/raw/_download/PROVEDIt_1-5-Person_CSVs_Filtered.zip
+  sha256: 457820da0568a5f0c1b8c7c3d9a896efc31d41280523fd8ec7557713f443ab11
+  manifest: configs/provedit_manifest.json
+  known_genotypes: PROVEDIt_RD14-0003 GF Known Genotypes.xlsx
 
-split:
-  group_by: genotype_set           # chia theo bộ người đóng góp để chống leakage
-  train: 0.70
-  val: 0.15
-  test: 0.15
+data:
+  kit: GlobalFiler
+  analytical_threshold: 50         # RFU
+  drop_locus: [AMEL, DYS391, Yindel]
+  noc_classes: [1, 2, 3, 4, 5]
+  stutter:                         # tỷ lệ tối đa so với đỉnh cha để coi là stutter
+    back1: 0.15                    # allele cha = a + 1
+    forward1: 0.05                 # allele cha = a - 1
+    back2: 0.05                    # allele cha = a + 2
+
+cv:
+  group_by: genotype_set           # một bộ người đóng góp chỉ nằm ở một phía train/test
   n_folds: 5
+  n_repeats: 3                     # mỗi repeat là một cách chia và một seed khác
+  inner_folds: 3                   # chọn siêu tham số, chỉ trong tập train
+  bootstrap: 2000                  # bootstrap theo genotype_set cho khoảng tin cậy 95%
 
 train:
-  batch_size: 64
-  epochs: 100
+  batch_size: 128
+  samples_per_epoch: 2560          # lấy mẫu cân bằng lớp
+  epochs: 80
   lr: 1.0e-3
-  weight_decay: 1.0e-4
-  early_stopping_patience: 10
-  class_weights: true
+  weight_decay: 1.0e-3
+  early_stopping_patience: 12
   device: auto
 
 models:
-  mlp:    {hidden: [256, 128], dropout: 0.3}
-  cnn1d:  {channels: [32, 64, 128], kernel: 3, dropout: 0.3, scan_axis: allele}
-  rnn:    {cell: gru, hidden: 128, layers: 2, bidirectional: true, dropout: 0.3, pool: attention}
-  hybrid: {channels: [32, 64], kernel: 3, hidden: [128], dropout: 0.3, scan_axis: allele}
+  mlp:         {hidden: [128, 64], dropout: 0.4}
+  tawseem:     {hidden: 64, layers: 15, dropout: 0.2}      # theo Bảng 5 của bài gốc
+  deepnoc:     {d: 64, dropout: 0.5}                       # bản rút gọn, không học trước
+  cnn1d:       {channels: [32, 64, 128], kernel: 5, dropout: 0.4, scan_axis: allele}
+  rnn:         {cell: gru, hidden: 64, layers: 1, bidirectional: true, dropout: 0.4, pool: attention}
+  deepsets:    {d: 64, dropout: 0.3}

@@ -1,0 +1,13 @@
+group/deepsets rep0: bal_acc=0.662 inner=0.658 t=197s
+group/deepsets rep1: bal_acc=0.677 inner=0.656 t=368s
+group/deepsets rep2: bal_acc=0.687 inner=0.675 t=519s
+group/transformer rep0: bal_acc=0.644 inner=0.670 t=309s
+group/transformer rep1: bal_acc=0.618 inner=0.635 t=652s
+group/transformer rep2: bal_acc=0.645 inner=0.638 t=903s
+group/hybridset rep0: bal_acc=0.622 inner=0.614 t=99s
+group/hybridset rep1: bal_acc=0.606 inner=0.600 t=213s
+group/hybridset rep2: bal_acc=0.623 inner=0.613 t=326s
+random/mlp rep0: bal_acc=0.876 inner=0.868 t=67s
+random/deepsets rep0: bal_acc=0.837 inner=0.826 t=506s
+random/transformer rep0: bal_acc=0.894 inner=0.872 t=593s
+random/hybridset rep0: bal_acc=0.889 inner=0.871 t=151s

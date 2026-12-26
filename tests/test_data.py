@@ -2,12 +2,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-import torch
 
 from noc.data.labels import parse_filename
 from noc.data.parse_provedit import PEAK_COLUMNS, META_COLUMNS, read_one_file, parse_all
 from noc.data import preprocess as P
-from noc.data.dataset import NoCDataset, class_weights
+from noc.data.provenance import ProvenanceError, build_manifest, verify_raw
 
 
 def test_parse_filename_single_source():
@@ -132,54 +131,63 @@ def test_parse_all_filters_by_kit(tmp_path: Path):
     assert len(peaks) == 1
 
 
-def test_preprocess_functions():
-    peaks = pd.DataFrame(
-        {
-            "sample_id": ["s1", "s1", "s1", "s2"],
-            "locus": ["AMEL", "D3S1358", "D3S1358", "D3S1358"],
-            "allele": ["X", "15", "16", "14"],
-            "height": [500.0, 30.0, 200.0, 100.0],
-            "size_bp": [100.0, 115.0, 119.0, 111.0],
-            "dye": ["Y", "B", "B", "B"],
-        }
-    )
-    p1 = P.apply_threshold(peaks, 50.0)
-    assert (p1["height"] >= 50.0).all()
-    assert len(p1) == 3
-
-    p2 = P.drop_loci(p1, ["AMEL"])
-    assert "AMEL" not in set(p2["locus"])
-    assert len(p2) == 2
-
-    p_log = P.normalize_height(p2, "log1p")
-    assert "height" in p_log.columns and "height_norm" in p_log.columns
-    assert np.allclose(p_log["height_norm"], np.log1p(p_log["height"]))
-    assert np.allclose(p_log["height"], p2["height"])
-
-    p_tot = P.normalize_height(p2, "total")
-    assert np.allclose(p_tot.groupby("sample_id")["height_norm"].sum(), 1.0)
-
-    meta = pd.DataFrame({"sample_id": ["a", "b", "c"], "noc": [1, 4, 5]})
-    m_keep = P.filter_samples(meta, [1, 2, 3, 4], merge_5_into_4=False)
-    assert list(m_keep["noc"]) == [1, 4]
-    m_merge = P.filter_samples(meta, [1, 2, 3, 4], merge_5_into_4=True)
-    assert list(m_merge["noc"]) == [1, 4, 4]
+def _peaks(rows):
+    return pd.DataFrame(rows, columns=["sample_id", "locus", "allele", "height", "size_bp", "dye"])
 
 
-def test_dataset_and_class_weights():
-    X_a = np.ones((6, 4), dtype=np.float32)
-    X_b = np.zeros((6, 3, 5), dtype=np.float32)
-    y = np.array([0, 0, 0, 0, 1, 2], dtype=np.int64)
+def test_threshold_and_drop_loci():
+    peaks = _peaks([("s1", "AMEL", "X", 500.0, 100.0, "Y"), ("s1", "TH01", "6", 30.0, 180.0, "Y"), ("s1", "TH01", "7", 200.0, 184.0, "Y")])
+    out = P.drop_loci(P.apply_threshold(peaks, 50.0), ["AMEL"])
+    assert out["allele"].tolist() == ["7"]
 
-    ds_a = NoCDataset(X_a, y)
-    x0, y0 = ds_a[0]
-    assert x0.dtype == torch.float32 and x0.shape == (4,)
-    assert y0.dtype == torch.long and int(y0) == 0
 
-    ds_ab = NoCDataset(X_b, y, X_aux=X_a)
-    (xb0, xa0), y0 = ds_ab[0]
-    assert xb0.shape == (3, 5) and xa0.shape == (4,)
+def test_flag_stutter_uses_the_right_parent():
+    peaks = _peaks([
+        ("s1", "TH01", "9.3", 1000.0, 0, "Y"),
+        ("s1", "TH01", "8.3", 80.0, 0, "Y"),    # 8% của 9.3: stutter lùi một bậc
+        ("s1", "TH01", "8", 80.0, 0, "Y"),      # không có đỉnh 9: allele thật
+        ("s1", "FGA", "20", 1000.0, 0, "Y"),
+        ("s1", "FGA", "19", 400.0, 0, "Y"),     # 40%: quá cao để là stutter
+        ("s1", "FGA", "21", 30.0, 0, "Y"),      # 3%: stutter tiến
+        ("s2", "TH01", "8.3", 80.0, 0, "Y"),    # hồ sơ khác, không có đỉnh cha
+    ])
+    out = P.flag_stutter(peaks, back1=0.15, forward1=0.05, back2=0.05)
+    assert out["is_stutter"].tolist() == [False, True, False, False, False, True, False]
 
-    w = class_weights(y, n_classes=3)
-    assert w.shape == (3,)
-    assert w[1] > w[0] and w[2] > w[0]
+
+def test_provenance_accepts_original_and_rejects_anything_else(tmp_path: Path):
+    (tmp_path / "a.csv").write_text("x\n1\n")
+    manifest = build_manifest(tmp_path)
+    verify_raw(tmp_path, manifest)
+
+    (tmp_path / "synthetic.csv").write_text("x\n9\n")
+    with pytest.raises(ProvenanceError, match="synthetic.csv"):
+        verify_raw(tmp_path, manifest)
+    (tmp_path / "synthetic.csv").unlink()
+
+    (tmp_path / "a.csv").write_text("x\n2\n")
+    with pytest.raises(ProvenanceError):
+        verify_raw(tmp_path, manifest)
+    with pytest.raises(ProvenanceError):
+        verify_raw(tmp_path, {})
+
+
+def test_synthetic_fixture_refuses_to_write_into_the_repo():
+    from synthetic_fixture import REPO, generate_dataset
+
+    with pytest.raises(ValueError):
+        generate_dataset(REPO / "data" / "raw" / "fake")
+    assert not (REPO / "data" / "raw" / "fake").exists()
+
+
+def test_config_loads_under_a_legacy_windows_locale():
+    import os
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    code = "import sys; sys.path.insert(0, 'src'); from noc.utils import io; print(io.load_config()['data']['kit'], 'tiếng Việt')"
+    env = {**os.environ, "PYTHONUTF8": "0", "PYTHONIOENCODING": "cp1258"}
+    out = subprocess.run([sys.executable, "-c", code], cwd=root, env=env, capture_output=True)
+    assert out.returncode == 0, out.stderr
+    assert b"GlobalFiler" in out.stdout

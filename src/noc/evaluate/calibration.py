@@ -1,7 +1,6 @@
 from pathlib import Path
 import numpy as np
-import torch
-import torch.nn.functional as F
+from scipy.optimize import minimize_scalar
 import matplotlib
 
 matplotlib.use("Agg")
@@ -33,37 +32,20 @@ def apply_temperature(logits: np.ndarray, temperature: float) -> np.ndarray:
     return (exp / exp.sum(axis=1, keepdims=True)).astype(np.float32)
 
 
-def fit_temperature(logits: np.ndarray, y_val: np.ndarray) -> float:
-    """Tối ưu tham số nhiệt độ T > 0 trên tập validation để cực tiểu NLL."""
-    logits_t = torch.as_tensor(np.asarray(logits), dtype=torch.float32)
-    y_t = torch.as_tensor(np.asarray(y_val), dtype=torch.long)
+def fit_temperature(logits: np.ndarray, y_val: np.ndarray, sample_weight: np.ndarray | None = None) -> float:
+    """Tìm T > 0 cực tiểu NLL (có thể có trọng số) trên dữ liệu validation."""
+    z = np.asarray(logits, dtype=np.float64)
+    y = np.asarray(y_val, dtype=np.int64)
+    w = np.ones(len(y)) if sample_weight is None else np.asarray(sample_weight, dtype=np.float64)
 
-    # Grid search khởi tạo tốt cho LBFGS
-    grid = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 5.0, 8.0]
-    best_t = 1.0
-    best_nll = float("inf")
-    with torch.no_grad():
-        for cand in grid:
-            nll = float(F.cross_entropy(logits_t / cand, y_t).item())
-            if nll < best_nll:
-                best_nll = nll
-                best_t = cand
+    def nll(log_t: float) -> float:
+        s = z / np.exp(log_t)
+        s = s - s.max(axis=1, keepdims=True)
+        logp = s[np.arange(len(y)), y] - np.log(np.exp(s).sum(axis=1))
+        return float(-(w * logp).sum() / w.sum())
 
-    log_t = torch.nn.Parameter(torch.tensor([np.log(best_t)], dtype=torch.float32))
-    optimizer = torch.optim.LBFGS([log_t], lr=0.1, max_iter=50)
-
-    def closure():
-        optimizer.zero_grad()
-        temp = torch.exp(log_t).clamp(min=0.05, max=20.0)
-        loss = F.cross_entropy(logits_t / temp, y_t)
-        loss.backward()
-        return loss
-
-    optimizer.step(closure)
-    with torch.no_grad():
-        opt_t = float(torch.exp(log_t).clamp(min=0.05, max=20.0).item())
-        opt_nll = float(F.cross_entropy(logits_t / opt_t, y_t).item())
-    return opt_t if opt_nll <= best_nll else float(best_t)
+    res = minimize_scalar(nll, bounds=(np.log(0.05), np.log(20.0)), method="bounded")
+    return float(np.exp(res.x))
 
 
 def plot_reliability(probs, y_true, path, n_bins: int = 10, title: str | None = None):

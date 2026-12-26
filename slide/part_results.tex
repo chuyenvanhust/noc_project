@@ -1,0 +1,150 @@
+% File này do generate_slides.py sinh ra, đừng sửa tay.
+\section{Kết quả}
+\hustsectionpage{PHẦN 4: KẾT QUẢ}
+
+\begin{frame}{Trên người mới, chưa phương pháp nào hơn hẳn MAC}
+	\centering
+	\includegraphics[width=0.8\textwidth,height=0.58\textheight,keepaspectratio]{fig_benchmark.png}
+
+	\begin{itemize}
+		\item DeepSets so với MAC: chênh lệch có KTC 95\% từ $-$0,050 đến 0,089, nên chưa thể kết luận.
+		\item CNN1D và deepNoC rút gọn kém MAC rõ rệt.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Accuracy cao vẫn có thể sai nhiều trên hỗn hợp}
+	\centering
+	\footnotesize
+	\begin{tabular}{@{}lrrrr@{}}
+		\toprule
+		\textbf{Phương pháp} & \textbf{Balanced acc.} & \textbf{Hỗn hợp} & \textbf{Macro-F1} & \textbf{Accuracy} \\
+		\midrule
+		DeepSets & 0,613 & 0,517 & 0,613 & 0,901 \\
+		LDA & 0,603 & 0,505 & 0,606 & 0,899 \\
+		MAC + lọc stutter & 0,596 & 0,536 & 0,469 & 0,778 \\
+		Random Forest & 0,591 & 0,489 & 0,588 & 0,897 \\
+		TAWSEEM & 0,582 & 0,478 & 0,569 & 0,894 \\
+		deepNoC rút gọn & 0,519 & 0,403 & 0,514 & 0,866 \\
+		CNN1D & 0,352 & 0,210 & 0,371 & 0,779 \\
+		Luôn đoán 1 người & 0,200 & 0,000 & 0,178 & 0,801 \\
+		\bottomrule
+	\end{tabular}
+
+	\vspace{0.2cm}
+	\begin{itemize}
+		\item Luôn đoán ``1 người'' đạt accuracy 0,801, cao hơn MAC, dù không nhận ra hỗn hợp nào.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{MAC mạnh ở 2--4 người, DeepSets mạnh ở 1 và 5 người}
+	\centering
+	\includegraphics[width=0.88\textwidth,height=0.52\textheight,keepaspectratio]{fig_confusion.png}
+
+	\begin{itemize}
+		\item Hồ sơ 5 người: MAC đúng 1,5\%, DeepSets đúng 41\%.
+		\item Kể cả khi biết đúng mọi allele thật, MAC cũng chỉ đạt 0,630.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Kết quả phụ thuộc nhiều vào việc ai có mặt}
+	\centering
+	\includegraphics[width=0.84\textwidth,height=0.58\textheight,keepaspectratio]{fig_by_genotype_set.png}
+
+	{\small Mỗi cặp điểm là một bộ người. Mỗi lớp hỗn hợp chỉ có 7--8 bộ, nên khoảng tin cậy rộng.}
+\end{frame}
+
+\begin{frame}{Chia ngẫu nhiên làm đảo ngược thứ hạng}
+	\centering
+	\includegraphics[width=0.86\textwidth,height=0.56\textheight,keepaspectratio]{fig_novelty.png}
+
+	\begin{itemize}
+		\item CNN1D: đứng đầu với \textbf{0,957} khi chia ngẫu nhiên, đứng cuối với \textbf{0,352} trên người mới.
+		\item Cùng hướng với bài smartNOC: 0,944 xuống 0,506 \cite{smartnoc}.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Mạng học sâu học thuộc chỉ sau vài epoch}
+	\centering
+	\includegraphics[width=0.92\textwidth,height=0.5\textheight,keepaspectratio]{fig_training_curves.png}
+
+	\begin{itemize}
+		\item CNN1D và deepNoC rút gọn: đúng gần 100\% trên tập huấn luyện, chỉ 0,28 và 0,44 trên bộ người mới.
+		\item TAWSEEM chưa khớp được cả tập huấn luyện. Dừng sớm là bắt buộc.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Bỏ từng thành phần của DeepSets không làm điểm đổi rõ}
+	\centering
+	\includegraphics[width=0.82\textwidth,height=0.52\textheight,keepaspectratio]{fig_ablation.png}
+
+	\begin{itemize}
+		\item Chưa có bằng chứng rằng giấu tên allele hay đếm trực tiếp là thứ tạo nên kết quả.
+		\item Phần lớn thông tin nằm ở số đỉnh và cờ stutter.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Thêm người vào dữ liệu có vẻ giúp mạng học sâu}
+	\centering
+	\includegraphics[width=0.74\textwidth,height=0.54\textheight,keepaspectratio]{fig_learning_curve.png}
+
+	\begin{itemize}
+		\item DeepSets: 0,601 với 2 bộ người mỗi lớp, 0,662 với toàn bộ. Random Forest gần như dừng lại.
+		\item Mới là xu hướng trên ba điểm, chưa được kiểm định.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Khó nhất khi người góp ít ADN để lại ít allele}
+	\centering
+	\includegraphics[width=0.92\textwidth,height=0.52\textheight,keepaspectratio]{fig_factors.png}
+
+	\begin{itemize}
+		\item Còn thấy không quá 50\% allele của người yếu nhất: DeepSets đúng 0,27; trên 95\%: đúng 0,62.
+		\item Tiêm 5 giây kém hơn 25 giây: 0,43 so với 0,59.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Chỉ trả lời khi chắc chắn thì đúng nhiều hơn}
+	\centering
+	\includegraphics[width=0.66\textwidth,height=0.52\textheight,keepaspectratio]{fig_selective.png}
+
+	\begin{itemize}
+		\item Ngưỡng 0,70: trả lời 35\% hỗn hợp, đúng 68\%. Ngưỡng 0,90: trả lời 12\%, đúng 89\%.
+		\item DeepSets vẫn quá tự tin dù đã hiệu chỉnh \cite{guo2017}: trung bình 0,63 trong khi chỉ đúng 0,52.
+	\end{itemize}
+\end{frame}
+
+\section{Kết luận}
+\hustsectionpage{PHẦN 5: KẾT LUẬN}
+
+\begin{frame}{Kết luận}
+	\begin{enumerate}
+		\item \textbf{Chưa có người thắng rõ ràng.} DeepSets 0,613, MAC 0,596; khác biệt chưa có ý nghĩa thống kê.
+		\item \textbf{Cách chia dữ liệu quyết định kết luận.} Mạng tốt nhất trên người quen lại kém nhất trên người mới.
+		\item \textbf{MAC và DeepSets bổ sung cho nhau.} Mỗi bên mạnh ở những lớp khác nhau.
+		\item \textbf{Chưa thay được chuyên gia.} Trên hỗn hợp, phương pháp tốt nhất chỉ đúng khoảng 54\%.
+	\end{enumerate}
+\end{frame}
+
+\begin{frame}{Hạn chế và hướng tiếp theo}
+	\begin{columns}[T]
+		\begin{column}{0.50\textwidth}
+			\begin{block}{Hạn chế}
+				\begin{itemize}
+					\item Hỗn hợp chỉ đến từ 30 bộ người.
+					\item deepNoC là bản rút gọn, không học trước.
+					\item Phần kiểm định trong chưa tách theo từng người.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.46\textwidth}
+			\begin{block}{Hướng tiếp theo}
+				\begin{itemize}
+					\item Kết hợp MAC với DeepSets.
+					\item Học trước trên hồ sơ mô phỏng, đánh giá trên dữ liệu thật.
+					\item Kiểm chứng trên bộ kit hoặc phòng thí nghiệm khác.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
