@@ -41,7 +41,7 @@ def pct(x, d=0):
 
 def message(R) -> str:
     return NOTE + f"""	\\begin{{alertblock}}{{Thông điệp chính}}
-		Trên người hoàn toàn mới, DeepSets có điểm cao nhất (\\textbf{{{R.b('deepsets')}}}) nhưng chưa hơn quy tắc MAC ({R.b('mac')}) một cách chắc chắn.
+		Trên người hoàn toàn mới, mạng deepNoC chỉ học mô phỏng tốt nhất (\\textbf{{{R.s('deepnoc_sim', 'new_ba')}}}). Nếu chỉ học hồ sơ thật, DeepSets cao nhất ({R.b('deepsets')}) nhưng chưa hơn hẳn MAC ({R.b('mac')}).
 	\\end{{alertblock}}
 """
 
@@ -53,7 +53,7 @@ def build(R, curves) -> str:
     last = curves.groupby("model").last()
     s7, s9, c1 = R.selective.loc[0.7], R.selective.loc[0.9], R.calibration.loc[("deepsets", "sau")]
     out = [NOTE, "\\section{Kết quả}\n\\hustsectionpage{PHẦN 4: KẾT QUẢ}\n\n"]
-    out.append(frame("Trên người mới, chưa phương pháp nào hơn hẳn MAC", figure("benchmark", 0.80, 0.58)
+    out.append(frame("Chỉ học hồ sơ thật: chưa phương pháp nào hơn hẳn MAC", figure("benchmark", 0.80, 0.58)
         + items(f"DeepSets so với MAC: chênh lệch có KTC 95\\% từ {R.diff_ci('deepsets')}, nên chưa thể kết luận.",
                 "CNN1D và deepNoC rút gọn kém MAC rõ rệt.")))
     out.append(frame("Accuracy cao vẫn có thể sai nhiều trên hỗn hợp", table("@{}lrrrr@{}", ["Phương pháp", "Balanced acc.", "Hỗn hợp", "Macro-F1", "Accuracy"],
@@ -82,10 +82,21 @@ def build(R, curves) -> str:
     out.append(frame("Chỉ trả lời khi chắc chắn thì đúng nhiều hơn", figure("selective", 0.66, 0.52)
         + items(f"Ngưỡng 0,70: trả lời {pct(s7['coverage'])} hỗn hợp, đúng {pct(s7['accuracy'])}. Ngưỡng 0,90: trả lời {pct(s9['coverage'])}, đúng {pct(s9['accuracy'])}.",
                 f"DeepSets vẫn quá tự tin dù đã hiệu chỉnh \\cite{{guo2017}}: trung bình {vn(c1['conf_mixture'], 2)} trong khi chỉ đúng {vn(c1['acc_mixture'], 2)}.")))
+    s = R.s
+    out.append(frame("SOTA dựng lại: deepNoC khớp số công bố, TAWSEEM thì không", table("@{}lrr@{}", ["Kiểm tra trên cách chia của bài", "Công bố", "Dựng lại"],
+        [["deepNoC đầy đủ, balanced accuracy theo hồ sơ", "0,907", s("deepnoc_goc", "paper_ba")],
+         ["TAWSEEM, đúng theo từng dòng locus", "0,889", vn(R.tawseem.loc[("row", False), "row_acc_test"])],
+         ["TAWSEEM, thêm số thứ tự hồ sơ", "", vn(R.tawseem.loc[("row", True), "row_acc_test"])]])
+        + "\n\t\\vspace{0.2cm}\n" + items("deepNoC: học trước trên 90.000 hồ sơ mô phỏng, rồi tinh chỉnh trên hồ sơ thật \\cite{deepnoc}.",
+                "TAWSEEM chỉ gần số công bố khi có số thứ tự hồ sơ; hồ sơ xếp theo NoC nên số này gần như cho biết đáp án. Có thể bài bị lộ nhãn, nhưng chưa thể khẳng định vì không có mã nguồn \\cite{tawseem}.")))
+    out.append(frame("Trên người mới, mạng chỉ học mô phỏng đứng đầu", figure("sota", 0.80, 0.56)
+        + items(f"Tính trên mọi hồ sơ: chỉ học mô phỏng {s('deepnoc_sim', 'new_ba')}, hơn MAC và DeepSets có ý nghĩa thống kê. Bản đầy đủ {s('deepnoc_goc', 'new_ba')}, chưa hơn có ý nghĩa.",
+                "Tinh chỉnh trên hồ sơ thật làm tăng điểm với người đã gặp nhưng giảm với người mới: dấu hiệu học thuộc.")))
     out.append("\\section{Kết luận}\n\\hustsectionpage{PHẦN 5: KẾT LUẬN}\n\n")
-    best_mix = max(R.v(m, "mixture_acc") for m in R.ranking())
+    best_mix = float(R.sota["new_mixture"].max())
     out.append(frame("Kết luận", "\t\\begin{enumerate}\n" + "".join(f"\t\t\\item {x}\n" for x in (
-        f"\\textbf{{Chưa có người thắng rõ ràng.}} DeepSets {R.b('deepsets')}, MAC {R.b('mac')}; khác biệt chưa có ý nghĩa thống kê.",
+        f"\\textbf{{Học trên mô phỏng cho kết quả tốt nhất.}} deepNoC chỉ học mô phỏng đạt {R.s('deepnoc_sim', 'new_ba')}; tinh chỉnh như bài gốc còn {R.s('deepnoc_goc', 'new_ba')}.",
+        f"\\textbf{{Chỉ học hồ sơ thật thì chưa có người thắng.}} DeepSets {R.b('deepsets')}, MAC {R.b('mac')}.",
         "\\textbf{Cách chia dữ liệu quyết định kết luận.} Mạng tốt nhất trên người quen lại kém nhất trên người mới.",
         "\\textbf{MAC và DeepSets bổ sung cho nhau.} Mỗi bên mạnh ở những lớp khác nhau.",
         f"\\textbf{{Chưa thay được chuyên gia.}} Trên hỗn hợp, phương pháp tốt nhất chỉ đúng khoảng {pct(best_mix)}.")) + "\t\\end{enumerate}\n"))
@@ -94,7 +105,7 @@ def build(R, curves) -> str:
 			\\begin{block}{Hạn chế}
 				\\begin{itemize}
 					\\item Hỗn hợp chỉ đến từ 30 bộ người.
-					\\item deepNoC là bản rút gọn, không học trước.
+					\\item SOTA dựng lại từ bài báo, deepNoC có vài phần thay thế.
 					\\item Phần kiểm định trong chưa tách theo từng người.
 				\\end{itemize}
 			\\end{block}
@@ -103,7 +114,7 @@ def build(R, curves) -> str:
 			\\begin{block}{Hướng tiếp theo}
 				\\begin{itemize}
 					\\item Kết hợp MAC với DeepSets.
-					\\item Học trước trên hồ sơ mô phỏng, đánh giá trên dữ liệu thật.
+					\\item Học trước DeepSets trên cùng hồ sơ mô phỏng.
 					\\item Kiểm chứng trên bộ kit hoặc phòng thí nghiệm khác.
 				\\end{itemize}
 			\\end{block}

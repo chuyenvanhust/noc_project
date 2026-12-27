@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from matplotlib.colors import LinearSegmentedColormap
 
-from noc.labels_vi import DEEP, FAMILY, MAIN, NAMES
+from noc.labels_vi import DEEP, FAMILY, MAIN, NAMES, SOTA
 from noc.results import Results, vn
 from noc.utils import io
 
@@ -84,6 +84,33 @@ def novelty(R):
     fig.text(0.87, 0.27, "Trục ngang: đơn vị\ndùng để tách tập\nkiểm thử khỏi tập\nhuấn luyện", ha="center", va="center", fontsize=9.5, color=MUTED)
     fig.tight_layout(w_pad=0.6)
     save(fig, "novelty")
+
+
+def sota(R):
+    """Cùng một phương pháp, chỉ tính hồ sơ 25 giây: người đã gặp (danh sách của bài deepNoC) và người mới."""
+    d = R.sota.drop(index="tree").sort_values("new25_ba")
+    fig, ax = plt.subplots(figsize=(8.8, 4.5))
+    for y, (m, r) in enumerate(d.iterrows()):
+        lo, hi = sorted([r["new25_ba"], r["paper_ba"]]) if r["paper_ba"] == r["paper_ba"] else (r["new25_ba"],) * 2
+        ax.plot([lo, hi], [y, y], color=SOFT, lw=3, zorder=1)
+        ax.scatter(r["paper_ba"], y, s=70, facecolor="white", edgecolor=NAVY, lw=2, zorder=2)
+        ax.scatter(r["new25_ba"], y, s=80, color=TONE["Học sâu"], zorder=3)
+        ax.text(1.08, y, "–" if r["paper_ba"] != r["paper_ba"] else vn(r["paper_ba"], 2), ha="center", va="center", color=INK)
+        ax.text(1.18, y, vn(r["new25_ba"], 2), ha="center", va="center", color=INK, weight="bold")
+    ax.text(1.08, len(d) - 0.35, "đã gặp", ha="center", color=MUTED, fontsize=9)
+    ax.text(1.18, len(d) - 0.35, "mới", ha="center", color=MUTED, fontsize=9)
+    ax.set_yticks(range(len(d)), [NAMES[m] for m in d.index], color=INK)
+    for t, m in zip(ax.get_yticklabels(), d.index):
+        t.set_weight("bold" if m in (*SOTA, "deepnoc_sim") else "normal")
+    ax.set_xlim(0.15, 1.24)
+    ax.set_xticks([0.2, 0.4, 0.6, 0.8, 1.0])
+    ax.set_ylim(-0.6, len(d))
+    ax.set_xlabel("Balanced accuracy trên hồ sơ tiêm 25 giây", color=MUTED)
+    ax.legend([plt.Line2D([], [], marker="o", ls="", ms=8, mfc="white", mec=NAVY, mew=2), plt.Line2D([], [], marker="o", ls="", ms=8, color=TONE["Học sâu"])],
+              ["Người đã gặp (danh sách của bài deepNoC)", "Người hoàn toàn mới"], loc="upper center", bbox_to_anchor=(0.45, -0.13), ncol=2, frameon=False)
+    clean(ax)
+    comma(ax, "x")
+    save(fig, "sota")
 
 
 def confusion(tdir, models=("mac", "tawseem", "deepsets")):
@@ -246,7 +273,7 @@ def main():
     R = Results()
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10})
     dataset(pd.read_parquet(io.resolve(cfg, "processed") / "meta.parquet"))
-    for f in (benchmark, novelty, ablation, learning_curve, factors, selective):
+    for f in (benchmark, novelty, sota, ablation, learning_curve, factors, selective):
         f(R)
     training_curves(tdir)
     confusion(tdir)

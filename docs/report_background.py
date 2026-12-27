@@ -16,6 +16,7 @@ REFS = {
     "smartnoc": 'M. Fu et al., "smartNOC: Estimating the number of contributors directly from raw EPG signals, and why donor-independent evaluation matters," Forensic Science International: Genetics, 2026. doi:10.1016/j.fsigen.2026.103647.',
     "rf": 'L. Breiman, "Random Forests," Machine Learning, vol. 45, no. 1, pp. 5–32, 2001.',
     "deepsets": 'M. Zaheer et al., "Deep Sets," in Advances in Neural Information Processing Systems 30, 2017.',
+    "simdna": "M. Kruijver, simDNAmixtures: gói R mô phỏng hồ sơ ADN hỗn hợp, https://github.com/mkruijver/simDNAmixtures.",
     "guo": 'C. Guo, G. Pleiss, Y. Sun, and K. Q. Weinberger, "On Calibration of Modern Neural Networks," in Proc. ICML, pp. 1321–1330, 2017.',
 }
 
@@ -33,7 +34,7 @@ def chapter_1(doc):
     add_p(doc, "Trước khi tính mức độ ủng hộ của bằng chứng (tỷ số hợp lý), chuyên gia thường phải đưa ra NoC. Nếu đoán thiếu, một người thực sự có mặt có thể bị loại nhầm. Nếu đoán thừa, kết quả kém chắc chắn hơn và tốn nhiều thời gian tính hơn.")
     doc.add_heading("1.3. Mục tiêu", level=2)
     add_bullet(doc, "Giải thích cơ sở sinh học của hồ sơ STR và vì sao đếm người từ hồ sơ này khó.")
-    add_bullet(doc, "So sánh bảy phương pháp trên cùng dữ liệu thật: một quy tắc phổ biến, hai mô hình học máy và bốn mô hình học sâu, trong đó hai mô hình dựng theo các bài báo đã công bố.")
+    add_bullet(doc, "So sánh bảy phương pháp trên cùng dữ liệu thật: một quy tắc phổ biến, hai mô hình học máy và bốn mô hình học sâu, trong đó hai mô hình dựng theo các bài báo đã công bố. Sau đó so với hai SOTA được huấn luyện đúng như bài gốc.")
     add_bullet(doc, "Đo hiệu năng trên những người hoàn toàn mới, và chỉ ra mạng học sâu thực sự học được gì.")
 
 
@@ -71,13 +72,14 @@ def chapter_3(doc):
          ["Học sâu", "Học trực tiếp từ đỉnh hoặc tín hiệu thô", "Tự tìm đặc trưng", "Cần nhiều dữ liệu, dễ học thuộc", f"TAWSEEM {c('tawseem')}, deepNoC {c('deepnoc')}, smartNOC {c('smartnoc')}"]],
         col_widths=[2.2, 3.8, 3.4, 3.4, 3.4])
     doc.add_heading("3.2. Kết quả đã công bố", level=2)
-    add_table_data(doc, f"Bảng 3.2. Độ chính xác theo từng NoC trên PROVEDIt GlobalFiler, trích từ Bảng 3 của bài deepNoC {c('deepnoc')}. Báo cáo này không chạy lại các số trong bảng.",
-        ["Phương pháp", "1", "2", "3", "4", "5"],
-        [["deepNoC", "0,986", "0,992", "0,965", "0,911", "0,927"], ["PACE-GF", "0,979", "0,963", "0,944", "0,959", "–"],
-         ["TAWSEEM", "0,627", "0,951", "0,941", "0,937", "0,969"], ["NOCIt", "0,925", "0,939", "0,840", "0,825", "0,573"],
-         ["Cây quyết định", "0,806", "0,960", "0,819", "0,602", "0,660"], ["MAC", "0,910", "0,806", "0,840", "0,583", "0,087"]],
-        col_widths=[4.0, 2.2, 2.2, 2.2, 2.2, 2.2], right_cols=[1, 2, 3, 4, 5])
-    add_p(doc, "Mỗi nghiên cứu dùng tập hồ sơ, bộ lọc và cách chia dữ liệu khác nhau, nên bảng này không phải là một bảng xếp hạng chặt chẽ.")
+    add_table_data(doc, f"Bảng 3.2. Tỷ lệ nhận đúng theo từng NoC đã công bố trên PROVEDIt GlobalFiler, trích từ bài deepNoC {c('deepnoc')}. BA là trung bình năm lớp. Đây là số của các bài, không phải kết quả của báo cáo.",
+        ["Phương pháp", "1", "2", "3", "4", "5", "BA"],
+        [["deepNoC", "1,000", "1,000", "0,873", "0,882", "0,782", "0,907"], ["LDA-26", "0,925", "0,970", "0,904", "0,825", "0,806", "0,886"],
+         ["NOCIt", "0,806", "0,939", "0,840", "0,825", "0,573", "0,797"], ["Cây quyết định", "0,910", "0,960", "0,819", "0,602", "0,660", "0,790"],
+         ["MAC", "0,627", "0,806", "0,840", "0,583", "0,087", "0,589"]],
+        col_widths=[4.0, 1.9, 1.9, 1.9, 1.9, 1.9, 1.9], right_cols=[1, 2, 3, 4, 5, 6])
+    add_p(doc, "Số của deepNoC được tính lại từ ma trận nhầm lẫn ở Bảng 2 của bài gốc. Bảng 3 của bài ghi 1,000; 0,992; 0,965; 0,911; 0,927, nhưng đó là accuracy của từng lớp so với phần còn lại, luôn cao hơn tỷ lệ nhận đúng và không so được với các dòng khác. Bốn dòng còn lại bài deepNoC lấy từ nghiên cứu của Kruijver và cộng sự " + c("tree") + ", đo trên một tập hồ sơ khác.")
+    add_p(doc, f"TAWSEEM {c('tawseem')} không có trong bảng vì bài chỉ báo cáo theo từng dòng locus: đúng khoảng 0,889 số dòng, không có số theo hồ sơ. PACE-GF {c('pacegf')} cũng không có vì chỉ công bố đến 4 người. NOCIt và PACE là phần mềm thương mại nên báo cáo không chạy lại được.")
     add_p(doc, f"Bài smartNOC {c('smartnoc')} chỉ ra một vấn đề lớn hơn. Khi chia ngẫu nhiên theo hồ sơ, mô hình của họ đạt balanced accuracy 0,944, so với 0,907 của deepNoC. Khi loại những người trong tập kiểm thử khỏi tập huấn luyện, con số giảm còn 0,506. PROVEDIt chỉ có 50 người cho mẫu, nên mạng có thể nhớ từng người thay vì học cách đếm. Báo cáo này vì vậy lấy cách chia tách hẳn theo người làm kết quả chính.")
     doc.add_heading("3.3. Các phương pháp được chọn", level=2)
     add_table_data(doc, "Bảng 3.3. Bảy phương pháp và lý do chọn.", ["Phương pháp", "Nhóm", "Lý do chọn"],
@@ -89,7 +91,7 @@ def chapter_3(doc):
          ["deepNoC rút gọn", "Học sâu, SOTA đã công bố", "Kiến trúc có thứ bậc và đầu ra phụ; thu nhỏ để chạy trên GPU 4 GB"],
          ["DeepSets", "Học sâu, đề xuất chính", "Đếm đỉnh trực tiếp và không thấy tên allele, nên khó học thuộc người"]],
         col_widths=[3.2, 4.0, 8.8])
-    add_p(doc, "Mọi mô hình được huấn luyện trên một máy cá nhân có GPU RTX 2050 (4 GB). smartNOC không được dựng lại vì cần tín hiệu điện di thô, trong khi gói dữ liệu của báo cáo chỉ có bảng đỉnh. deepNoC bản đầy đủ cần học trước trên 100.000 hồ sơ mô phỏng; báo cáo bỏ bước này vì chỉ dùng dữ liệu thật.")
+    add_p(doc, "Mọi mô hình được huấn luyện trên một máy cá nhân có GPU RTX 2050 (4 GB). smartNOC không được dựng lại vì cần tín hiệu điện di thô, trong khi gói dữ liệu của báo cáo chỉ có bảng đỉnh. Trong bảy phương pháp chính, deepNoC là bản rút gọn, chỉ học từ dữ liệu thật như sáu phương pháp còn lại. Để so với SOTA đúng như đã công bố, TAWSEEM và deepNoC còn được dựng lại theo đúng công thức huấn luyện của bài, kể cả bước học trước trên hồ sơ mô phỏng (mục 6.5 và 7.9).")
 
 
 def chapter_4(doc):
@@ -101,7 +103,7 @@ def chapter_4(doc):
         [["1", "2.641", "2.735", "2.711", "8.087", "50"], ["2", "176", "176", "174", "526", "8"], ["3", "162", "162", "160", "484", "7"],
          ["4", "175", "176", "176", "527", "8"], ["5", "156", "156", "156", "468", "7"]], right_cols=[1, 2, 3, 4, 5], col_widths=[2, 2.6, 2.6, 2.6, 3, 2.8])
     add_callout(doc, "Nhiều hồ sơ nhưng ít người", "Các hồ sơ của cùng một bộ người chỉ khác nhau ở lượng ADN, thời gian tiêm và cách xử lý mẫu, nên không độc lập. Toàn bộ phần hỗn hợp chỉ đến từ 30 bộ người. Đây là giới hạn lớn nhất của dữ liệu và là lý do phải chọn cách đánh giá cẩn thận.")
-    add_p(doc, "Mỗi file tải về được đối chiếu với mã SHA-256 đã ghi, sai một file là dừng. Không có dữ liệu mô phỏng nào được dùng để huấn luyện hay đánh giá.")
+    add_p(doc, "Mỗi file tải về được đối chiếu với mã SHA-256 đã ghi, sai một file là dừng. Bảy phương pháp chính chỉ học từ dữ liệu thật. Hồ sơ mô phỏng chỉ dùng ở một chỗ: học trước cho deepNoC đầy đủ (mục 6.5). Mọi điểm số trong báo cáo đều đo trên hồ sơ thật.")
     doc.add_heading("4.2. Đánh dấu stutter", level=2)
     add_p(doc, "Gọi $h_a$ là chiều cao đỉnh của allele $a$ trong một locus. Đỉnh $a$ bị đánh dấu là stutter nếu nó thấp hơn hẳn đỉnh lân cận có thể đã sinh ra nó:")
     add_formula(doc, EQ["Stutter"], "4.1")
@@ -171,7 +173,7 @@ def chapter_5(doc, params):
         "Ở tầng đỉnh, mạng đoán đỉnh này chứa bao nhiêu bản sao allele: 0 là đỉnh giả, 1 là một người, 2 trở lên là trùng allele hoặc đồng hợp tử. Ở tầng locus và hồ sơ, mạng đoán tỷ lệ đóng góp của từng người. Nhãn phụ lấy từ kiểu gen thật của 50 người cho mẫu và chỉ dùng khi huấn luyện.",
         "ill_alg_deepnoc.png", "Hình 5.5. deepNoC rút gọn với ba tầng và các đầu ra phụ.",
         [("Tầng đỉnh, với $\\mathbf{x}_{lp}$ là đỉnh $p$ của locus $l$:", "NocPeak", "5.10"), ("Tầng locus và tầng hồ sơ:", "NocLocus", "5.11"), ("Hàm mất mát cộng cả đầu ra chính lẫn đầu ra phụ, dùng cross-entropy cho số đếm và sai số bình phương cho tỷ lệ:", "NocLoss", "5.12")],
-        f"{P('deepnoc')} tham số, dropout 0,5 chọn trên phần kiểm định trong. Khác bài gốc ở ba điểm: không học trước trên 100.000 hồ sơ mô phỏng; bỏ tần suất allele, xác suất nhãn đỉnh và tỷ lệ trộn ước lượng sẵn vì không có công cụ tương ứng; mạng nhỏ hơn. Vì vậy điểm của bản rút gọn không đại diện cho deepNoC gốc.",
+        f"{P('deepnoc')} tham số, dropout 0,5 chọn trên phần kiểm định trong. Khác bài gốc ở ba điểm: không học trước trên 100.000 hồ sơ mô phỏng; bỏ tần suất allele, xác suất nhãn đỉnh và tỷ lệ trộn ước lượng sẵn vì không có công cụ tương ứng; mạng nhỏ hơn. Vì vậy điểm của bản rút gọn không đại diện cho deepNoC gốc. Bản đầy đủ được trình bày ở mục 6.5.",
         "Nhiều tham số và thấy tên allele, trong khi dữ liệu chỉ có vài chục bộ người.")
     algorithm(doc, "5.7. DeepSets: đếm trên tập đỉnh ẩn danh",
         f"Các đỉnh trong một locus là một tập hợp, không có thứ tự. DeepSets {c('deepsets')} mã hóa từng đỉnh bằng cùng một mạng rồi cộng lại, nên kết quả không phụ thuộc thứ tự. Phép cộng cũng giữ được thông tin về số lượng, đúng với bản chất của bài toán đếm người.",

@@ -1,0 +1,5 @@
+split,profile_index,row_acc_train,row_acc_test,row_acc_sd,profile_ba
+row,False,0.37932,0.30804,0.01263,
+profile,False,0.40062,0.29099,0.00589,0.38143
+row,True,0.89895,0.87999,0.01241,
+profile,True,0.91327,0.89627,0.01178,0.90477

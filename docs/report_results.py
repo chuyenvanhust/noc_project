@@ -29,10 +29,24 @@ def chapter_6(doc):
     add_p(doc, "Ở công thức 6.5, các dự đoán được chia thành các khoảng theo độ tự tin; $\\mathrm{acc}(b)$ và $\\mathrm{conf}(b)$ là tỷ lệ đúng và độ tự tin trung bình trong khoảng $b$.")
     doc.add_heading("6.4. Khoảng tin cậy và kiểm định", level=2)
     add_p(doc, "Các hồ sơ cùng bộ người không độc lập, nên bootstrap lấy mẫu lại theo bộ người chứ không theo hồ sơ, 2.000 lần. Mỗi phương pháp được so sánh cặp với MAC trên cùng các mẫu bootstrap. Giá trị p được hiệu chỉnh Holm cho sáu phép so sánh. DeepSets được chọn làm đề xuất chính trước khi xem kết quả của cách chia này.")
+    doc.add_heading("6.5. Dựng lại hai SOTA theo bài gốc", level=2)
+    add_p(doc, "TAWSEEM và deepNoC trong bảy phương pháp chính dùng chung quy trình huấn luyện ở mục 6.2, nên chưa đủ để nói về hai công cụ gốc. Vì vậy báo cáo dựng thêm hai bản theo đúng công thức của bài. Hai bản này được kiểm tra trên cách chia của chính bài đó trước, rồi mới chạy trên người mới với cùng 30 fold và 3 lần lặp như các phương pháp khác.")
+    add_bullet(doc, f"dùng hồ sơ tiêm 25 giây, 72 đặc trưng cho mỗi dòng locus, 156 hồ sơ mỗi lớp, Adam với tốc độ học 0,001, lô 30 dòng, 100 epoch {c('tawseem')}.", bold_prefix="TAWSEEM theo bài gốc: ")
+    add_bullet(doc, f"89 đặc trưng cho mỗi đỉnh và sáu đầu ra, đoán từ 1 đến 10 người. Mạng học trước 200 epoch trên 90.000 hồ sơ mô phỏng, rồi tinh chỉnh trên hồ sơ thật tiêm 25 giây với tốc độ học 0,00001 và lô 100 hồ sơ {c('deepnoc')}. Mỗi mạng được cập nhật 8.000 lần, bằng số lần cập nhật của bài.", bold_prefix="deepNoC đầy đủ: ")
+    add_p(doc, "Bài deepNoC không công bố mã nguồn và một số thành phần, nên báo cáo phải thay thế:")
+    add_table_data(doc, "Bảng 6.1. Những chỗ bản dựng lại khác deepNoC gốc.", ["Thành phần", "Bài gốc", "Bản dựng lại"],
+        [["Độ rộng các tầng, trọng số các hàm mất mát", "Không công bố", "Tự chọn; các hàm mất mát có trọng số bằng nhau"],
+         ["Tần suất allele", "Quần thể Úc", f"Dữ liệu FBI, nhóm Caucasian, lấy từ simDNAmixtures {c('simdna')}"],
+         ["Xác suất đỉnh là allele thật", "Mạng riêng dự đoán", "Đặt bằng 1 cho mọi đỉnh"],
+         ["Tỷ lệ trộn ước lượng ban đầu", "Phần mềm STRmix", "Ghép cặp các đỉnh theo chiều cao"],
+         ["Nhiễu trong hồ sơ mô phỏng", "Mạng sinh (GAN)", "Chỉ có stutter, suy thoái và dao động chiều cao"],
+         ["Marker", "Có marker giới tính", "Chỉ 21 locus thường, ngưỡng 50 RFU"]], col_widths=[5.0, 4.4, 6.6])
+    add_p(doc, "Khoảng lượng ADN trong mô phỏng được chỉnh một lần cho chiều cao đỉnh gần với PROVEDIt. Bước này có đối chiếu chiều cao đỉnh và số đỉnh trung bình theo NoC với toàn bộ dữ liệu thật, nhưng không dùng kiểu gen của người nào. Tập kiểm thử không có hồ sơ mô phỏng.")
 
 
 def main_results(doc, R):
     doc.add_heading("7.1. Kết quả trên người hoàn toàn mới", level=2)
+    add_p(doc, "Mục 7.1 đến 7.8 so sánh bảy phương pháp chính, đều chỉ học từ hồ sơ thật. Hai SOTA dựng lại đúng công thức của bài được so sánh riêng ở mục 7.9.")
     p = lambda m: "–" if m == "mac" else ("< 0,01" if R.v(m, "p_mac_holm") < 0.01 else R.b(m, "p_mac_holm", d=2))
     add_table_data(doc, "Bảng 7.1. Kết quả chính (30 fold × 3 lần, tách hẳn theo người). Chênh lệch là KTC 95% của BA so với MAC.",
         ["Phương pháp", "BA", "KTC 95%", "Hỗn hợp", "Macro-F1", "Lệch ≤ 1", "Chênh so với MAC", "p (Holm)"],
@@ -110,6 +124,32 @@ def deep_learning(doc, R, curves):
     add_p(doc, f"Khi số bộ người cho mỗi lớp hỗn hợp tăng từ 2 lên 4 rồi đến tất cả, DeepSets tăng từ {y('deepsets', 'sets2')} lên {y('deepsets', 'sets4')} và {y('deepsets', 'group')}; deepNoC rút gọn tăng từ {y('deepnoc', 'sets2')} lên {y('deepnoc', 'group')}. Random Forest gần như dừng lại ({y('rf', 'sets4')} rồi {y('rf', 'group')}). Xu hướng này gợi ý rằng mạng học sâu còn có thể tốt hơn nếu có thêm nhiều người khác nhau. Đây mới là xu hướng quan sát được trên ba điểm, chưa được kiểm định.")
 
 
+def sota(doc, R, n):
+    s, t = R.s, R.tawseem
+    row = lambda k, col="row_acc_test": vn(t.loc[k, col])
+    doc.add_heading(f"7.{n}. So với hai SOTA đã công bố", level=2)
+    add_p(doc, f"Trước hết là kiểm tra bản dựng lại. Trên đúng danh sách huấn luyện và kiểm thử mà tác giả deepNoC công bố, bản dựng lại đạt {s('deepnoc_goc', 'paper_ba')}, so với 0,907 của bài. Có 734 trong 743 hồ sơ của danh sách này nằm trong dữ liệu của báo cáo. Khoảng cách nhỏ, nên bản dựng lại đủ tin cậy để đo tiếp trên người mới.")
+    add_p(doc, f"TAWSEEM thì không tái lập được như vậy. Với cách chia theo dòng của bài, bản dựng lại chỉ đúng {row(('row', False))} số dòng, trong khi bài công bố khoảng 0,889. Báo cáo chỉ đạt gần mức đó ({row(('row', True))}) khi thêm số thứ tự hồ sơ vào đầu vào. Trong phép thử này các hồ sơ được xếp theo NoC, nên số thứ tự gần như cho biết đáp án. Bài có một đặc trưng tên \"profile loci\" không được định nghĩa rõ và được mô tả là tương quan mạnh nhất với NoC. Đây có thể là một dạng lộ nhãn, nhưng không có mã nguồn nên chưa thể khẳng định. Khi đo trên người mới, báo cáo không dùng số thứ tự.")
+    add_table_data(doc, "Bảng 7.5. Balanced accuracy trên người đã gặp (danh sách của bài deepNoC) và trên người mới. KTC 95% ứng với cột cuối.",
+        ["Phương pháp", "Đã gặp, 25 s", "Mới, 25 s", "Mới, mọi hồ sơ", "KTC 95%"],
+        [[NAMES[m], "–" if m == "tawseem_goc" else s(m, "paper_ba"), s(m, "new25_ba"), s(m, "new_ba"), f"{s(m, 'new_low')}–{s(m, 'new_high')}"] for m in R.sota.drop(index="tree").sort_values("new_ba", ascending=False).index],
+        right_cols=range(1, 5), col_widths=[5.2, 2.6, 2.4, 2.9, 2.9])
+    add_figure(doc, "fig_sota.png", "Hình 7.10. Điểm trên người đã gặp và người mới, chỉ tính hồ sơ tiêm 25 giây. Tên in đậm là các bản dựng lại từ bài báo.", 14.5)
+    pv = lambda m, col: "< 0,01" if float(R.sota.loc[m, col]) < 0.01 else s(m, col, 2)
+    pair = lambda m, ref, tag: [f"{s(m, f'{tag}_{ref}_low')} đến {s(m, f'{tag}_{ref}_high')}", pv(m, f"{tag}_{ref}_p")]
+    add_table_data(doc, "Bảng 7.6. Chênh lệch balanced accuracy trên người mới: KTC 95% và p sau hiệu chỉnh Holm. Ba dòng cuối là phân tích bổ sung, hiệu chỉnh riêng.",
+        ["So sánh", "Mọi hồ sơ", "p", "Chỉ 25 s", "p"],
+        [[f"{NAMES[m]} − {t}", *pair(m, ref, "new"), *pair(m, ref, "new25")] for m, ref, t in
+         (("deepnoc_goc", "mac", "MAC"), ("deepnoc_goc", "deepsets", "DeepSets"), ("tawseem_goc", "mac", "MAC"), ("tawseem_goc", "deepsets", "DeepSets"),
+          ("deepnoc_sim", "mac", "MAC"), ("deepnoc_sim", "deepsets", "DeepSets"), ("deepnoc_sim", "deepnoc_goc", "deepNoC đầy đủ"))],
+        right_cols=range(1, 5), col_widths=[6.0, 3.5, 1.5, 3.5, 1.5])
+    add_p(doc, f"Trên mọi hồ sơ của người mới, deepNoC đầy đủ đạt {s('deepnoc_goc', 'new_ba')}, cao hơn DeepSets ({R.b('deepsets')}) và MAC ({R.b('mac')}), nhưng cả hai chênh lệch đều chưa có ý nghĩa thống kê. Nếu chỉ tính hồ sơ tiêm 25 giây, loại hồ sơ duy nhất mạng này được tinh chỉnh, nó hơn MAC có ý nghĩa, còn so với DeepSets thì vẫn chưa. TAWSEEM theo bài gốc chỉ đạt {s('tawseem_goc', 'new_ba')}, kém cả MAC lẫn DeepSets.")
+    add_p(doc, f"Kết quả đáng chú ý nhất nằm ở mốc đối chứng. Mạng deepNoC chỉ học mô phỏng, chưa thấy hồ sơ thật nào, đạt {s('deepnoc_sim', 'new_ba')} trên người mới, hơn MAC và DeepSets có ý nghĩa thống kê. Mỗi hồ sơ mô phỏng có những người khác nhau, nên mạng khó nhớ người và phải học cách đếm.")
+    add_p(doc, f"Bước tinh chỉnh trên hồ sơ thật có tác dụng ngược nhau ở hai nơi. Trên người đã gặp, nó nâng điểm từ {s('deepnoc_sim', 'paper_ba')} lên {s('deepnoc_goc', 'paper_ba')}. Trên người mới, điểm lại giảm từ {s('deepnoc_sim', 'new_ba')} xuống {s('deepnoc_goc', 'new_ba')}. Mức giảm này có ý nghĩa khi tính mọi hồ sơ, nhưng chưa có ý nghĩa khi chỉ tính 25 giây. Cách giải thích hợp lý là mạng đã học thuộc một phần những người có trong tập tinh chỉnh.")
+    add_p(doc, f"Hai cột điểm 25 giây cũng cho thấy vì sao không nên dừng ở danh sách của tác giả. Mạng chỉ học mô phỏng có điểm gần như nhau ở hai cột ({s('deepnoc_sim', 'paper_ba')} và {s('deepnoc_sim', 'new25_ba')}), nên hai tập kiểm thử khó tương đương. deepNoC rút gọn đạt {s('deepnoc', 'paper_ba')} trên người đã gặp, ngang bản đầy đủ, nhưng chỉ còn {s('deepnoc', 'new25_ba')} trên người mới. CNN1D giảm từ {s('cnn1d', 'paper_ba')} xuống {s('cnn1d', 'new25_ba')}. Danh sách đó không phân biệt được mạng biết đếm với mạng nhớ người.")
+    add_callout(doc, "So sánh này không nói kiến trúc nào tốt hơn", "Hai bản deepNoC ở mục này được học 90.000 hồ sơ mô phỏng, còn DeepSets thì không. Báo cáo chưa thử học trước DeepSets trên cùng dữ liệu mô phỏng, nên chưa thể tách phần đóng góp của kiến trúc.")
+
+
 def chapter_7(doc, R, curves):
     doc.add_heading("CHƯƠNG 7. KẾT QUẢ", level=1)
     main_results(doc, R)
@@ -117,28 +157,32 @@ def chapter_7(doc, R, curves):
     deep_learning(doc, R, curves)
     error_analysis(doc, R, 7)
     probabilities(doc, R, 8)
+    sota(doc, R, 9)
 
 
 def chapter_8(doc, R):
     doc.add_heading("CHƯƠNG 8. KẾT LUẬN", level=1)
     doc.add_heading("8.1. Kết luận chính", level=2)
-    add_bullet(doc, f"trên người hoàn toàn mới, không phương pháp nào trong sáu phương pháp có huấn luyện hơn MAC một cách có ý nghĩa thống kê. DeepSets có điểm cao nhất ({R.b('deepsets')} so với {R.b('mac')}).", bold_prefix="Chưa có người thắng rõ ràng: ")
+    add_bullet(doc, f"mạng deepNoC chỉ học mô phỏng đạt {R.s('deepnoc_sim', 'new_ba')} trên người hoàn toàn mới, hơn MAC ({R.b('mac')}) và hơn đề xuất DeepSets của báo cáo ({R.b('deepsets')}) có ý nghĩa thống kê. Khi tinh chỉnh thêm trên hồ sơ thật như bài gốc, điểm còn {R.s('deepnoc_goc', 'new_ba')} và không còn hơn hai phương pháp này một cách có ý nghĩa.", bold_prefix="Học trước trên mô phỏng cho kết quả tốt nhất: ")
+    add_bullet(doc, f"không phương pháp nào trong sáu phương pháp có huấn luyện hơn MAC một cách có ý nghĩa thống kê. DeepSets có điểm cao nhất trong nhóm này.", bold_prefix="Nếu chỉ học từ hồ sơ thật: ")
     add_bullet(doc, f"CNN1D đứng đầu khi chia ngẫu nhiên ({R.b('cnn1d', protocol='random')}) nhưng đứng cuối trên người mới ({R.b('cnn1d')}). Điểm đo trên người đã gặp không cho biết mô hình có đếm được người hay không.", bold_prefix="Cách chia dữ liệu quyết định kết luận: ")
     add_bullet(doc, f"MAC tốt hơn ở hồ sơ 2–4 người nhưng gần như không nhận ra 5 người. DeepSets nhận ra {vn(100 * R.v('deepsets', 'recall_5'), 0)}% hồ sơ 5 người và ít báo nhầm hồ sơ một người hơn nhiều.", bold_prefix="Hai cách đọc bổ sung cho nhau: ")
-    add_bullet(doc, "mạng nhiều tham số học thuộc sau vài epoch. Số người khác nhau trong dữ liệu có vẻ là giới hạn quan trọng hơn số hồ sơ.", bold_prefix="Bài học về học sâu: ")
-    add_p(doc, f"Trên hỗn hợp của người mới, phương pháp tốt nhất cũng chỉ đúng khoảng {vn(100 * max(R.v(m, 'mixture_acc') for m in MAIN), 0)}%. Mức này chưa đủ để thay chuyên gia.")
+    add_bullet(doc, "mạng nhiều tham số học thuộc sau vài epoch. Số người khác nhau trong dữ liệu có vẻ là giới hạn quan trọng hơn số hồ sơ, và hồ sơ mô phỏng có thể bù một phần.", bold_prefix="Bài học về học sâu: ")
+    add_p(doc, f"Trên hỗn hợp của người mới, phương pháp tốt nhất cũng chỉ đúng khoảng {vn(100 * float(R.sota['new_mixture'].max()), 0)}%. Mức này chưa đủ để thay chuyên gia.")
     doc.add_heading("8.2. Hạn chế", level=2)
     for t in ("Phần hỗn hợp chỉ có 30 bộ người, nên khoảng tin cậy rộng và khó phát hiện khác biệt nhỏ.",
               "Phần kiểm định trong chỉ tách theo bộ người, chưa tách theo từng người. Tập kiểm thử không bị lộ, nhưng siêu tham số và hệ số hiệu chỉnh được chọn trong điều kiện dễ hơn thực tế.",
-              "deepNoC là bản rút gọn, không học trước trên dữ liệu mô phỏng. Cách gộp locus của TAWSEEM là lựa chọn của báo cáo. Điểm ở đây không phải là điểm của hai công cụ gốc.",
-              "Mỗi mạng học sâu được huấn luyện trên hai phần ba tập huấn luyện rồi gộp ba mạng, còn LDA và Random Forest dùng toàn bộ tập huấn luyện.",
+              "Mạng chỉ học mô phỏng là mốc đối chứng thêm vào sau khi đã chạy thử, nên kết quả của nó cần được kiểm chứng lại trên dữ liệu khác.",
+              "Hai SOTA được dựng lại từ bài báo, không phải từ mã nguồn. deepNoC có một số thành phần thay thế (Bảng 6.1), nên điểm ở đây không phải là điểm của công cụ gốc. Cách gộp locus của TAWSEEM là lựa chọn của báo cáo.",
+              "NOCIt và PACE là phần mềm thương mại nên không chạy lại được; smartNOC cần tín hiệu thô nên nằm ngoài phạm vi so sánh.",
+              "Mỗi mạng học sâu chính được huấn luyện trên hai phần ba tập huấn luyện rồi gộp ba mạng, còn LDA và Random Forest dùng toàn bộ tập huấn luyện.",
               "Các phép thử bỏ thành phần và đường cong dữ liệu chạy trên cách chia theo bộ người, không phải trên cách chia chính.",
               "DeepSets được phát triển trên chính PROVEDIt: phần mã hóa locus đã sửa một lần và cột kích thước bị bỏ sau các lần chạy trước. Chưa có bộ dữ liệu độc lập để kiểm chứng.",
               "Dữ liệu chỉ gồm một bộ kit và một nguồn; ngưỡng stutter dùng chung cho mọi locus."):
         add_bullet(doc, t)
     doc.add_heading("8.3. Hướng tiếp theo", level=2)
     for t in ("Kết hợp MAC với DeepSets, vì hai phương pháp mạnh ở các lớp khác nhau.",
-              "Học trước trên hồ sơ mô phỏng có nhiều người khác nhau, như deepNoC gốc, rồi chỉ đánh giá trên dữ liệu thật.",
+              "Học trước DeepSets trên cùng bộ hồ sơ mô phỏng của deepNoC, để biết kiến trúc hay dữ liệu quyết định kết quả. Đồng thời tìm cách tinh chỉnh trên hồ sơ thật mà không học thuộc người.",
               "Tách phần kiểm định trong theo từng người để chọn điểm dừng và hiệu chỉnh xác suất sát thực tế hơn.",
               "Đưa tần suất allele trong quần thể vào mô hình, và kiểm chứng trên bộ kit hoặc phòng thí nghiệm khác."):
         add_bullet(doc, t)
@@ -146,8 +190,9 @@ def chapter_8(doc, R):
 
 def summary(doc, R):
     doc.add_heading("TÓM TẮT", level=1)
-    add_p(doc, "Báo cáo ước lượng số người đóng góp (NoC, từ 1 đến 5) trong hồ sơ ADN STR. Bảy phương pháp được so sánh trên 10.092 hồ sơ thật của PROVEDIt GlobalFiler: quy tắc MAC, hai mô hình học máy (LDA, Random Forest) và bốn mạng học sâu (CNN1D, TAWSEEM, deepNoC rút gọn, DeepSets). Kết quả chính đo trên những người không hề có trong tập huấn luyện. Không dùng dữ liệu mô phỏng.")
-    add_bullet(doc, f"DeepSets có balanced accuracy cao nhất, {R.b('deepsets')} (KTC 95%: {R.ci('deepsets')}), so với {R.b('mac')} của MAC. Chênh lệch có KTC 95% từ {R.diff_ci('deepsets')}, nên chưa thể kết luận DeepSets hơn MAC.", bold_prefix="Kết quả chính: ")
+    add_p(doc, "Báo cáo ước lượng số người đóng góp (NoC, từ 1 đến 5) trong hồ sơ ADN STR. Bảy phương pháp được so sánh trên 10.092 hồ sơ thật của PROVEDIt GlobalFiler: quy tắc MAC, hai mô hình học máy (LDA, Random Forest) và bốn mạng học sâu (CNN1D, TAWSEEM, deepNoC rút gọn, DeepSets). Hai SOTA là TAWSEEM và deepNoC còn được dựng lại theo đúng công thức của bài. Kết quả chính đo trên những người không hề có trong tập huấn luyện. Hồ sơ mô phỏng chỉ dùng để học trước deepNoC đầy đủ; mọi điểm số đều đo trên hồ sơ thật.")
+    add_bullet(doc, f"deepNoC dựng theo bài gốc đạt {R.s('deepnoc_goc', 'new_ba')}, cao hơn DeepSets nhưng chưa có ý nghĩa thống kê. Cũng mạng đó nhưng chỉ học mô phỏng đạt {R.s('deepnoc_sim', 'new_ba')}, hơn cả MAC lẫn DeepSets có ý nghĩa thống kê. TAWSEEM theo bài gốc chỉ đạt {R.s('tawseem_goc', 'new_ba')}.", bold_prefix="So với SOTA: ")
+    add_bullet(doc, f"trong bảy phương pháp chỉ học từ hồ sơ thật, DeepSets có balanced accuracy cao nhất, {R.b('deepsets')} (KTC 95%: {R.ci('deepsets')}), so với {R.b('mac')} của MAC. Chênh lệch có KTC 95% từ {R.diff_ci('deepsets')}, nên chưa thể kết luận DeepSets hơn MAC.", bold_prefix="Kết quả chính: ")
     add_bullet(doc, f"CNN1D đạt {R.b('cnn1d', protocol='random')} khi chia ngẫu nhiên theo hồ sơ, nhưng chỉ {R.b('cnn1d')} trên người mới.", bold_prefix="Học thuộc là rủi ro lớn nhất: ")
     add_bullet(doc, f"DeepSets nhận ra {vn(100 * R.v('deepsets', 'recall_5'), 0)}% hồ sơ 5 người, MAC chỉ {vn(100 * R.v('mac', 'recall_5'), 1)}%. Ngược lại, MAC tốt hơn ở hồ sơ 2, 3 và 4 người.", bold_prefix="Hai cách đọc bổ sung cho nhau: ")
-    add_bullet(doc, f"trên hỗn hợp, không phương pháp nào đúng quá {vn(100 * max(R.v(m, 'mixture_acc') for m in MAIN), 0)}%, và dữ liệu hỗn hợp chỉ đến từ 30 bộ người.", bold_prefix="Giới hạn: ")
+    add_bullet(doc, f"trên hỗn hợp của người mới, phương pháp tốt nhất chỉ đúng khoảng {vn(100 * float(R.sota['new_mixture'].max()), 0)}%, và dữ liệu hỗn hợp chỉ đến từ 30 bộ người.", bold_prefix="Giới hạn: ")

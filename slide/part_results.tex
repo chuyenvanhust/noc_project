@@ -2,7 +2,7 @@
 \section{Kết quả}
 \hustsectionpage{PHẦN 4: KẾT QUẢ}
 
-\begin{frame}{Trên người mới, chưa phương pháp nào hơn hẳn MAC}
+\begin{frame}{Chỉ học hồ sơ thật: chưa phương pháp nào hơn hẳn MAC}
 	\centering
 	\includegraphics[width=0.8\textwidth,height=0.58\textheight,keepaspectratio]{fig_benchmark.png}
 
@@ -113,15 +113,46 @@
 	\end{itemize}
 \end{frame}
 
+\begin{frame}{SOTA dựng lại: deepNoC khớp số công bố, TAWSEEM thì không}
+	\centering
+	\small
+	\begin{tabular}{@{}lrr@{}}
+		\toprule
+		\textbf{Kiểm tra trên cách chia của bài} & \textbf{Công bố} & \textbf{Dựng lại} \\
+		\midrule
+		deepNoC đầy đủ, balanced accuracy theo hồ sơ & 0,907 & 0,895 \\
+		TAWSEEM, đúng theo từng dòng locus & 0,889 & 0,308 \\
+		TAWSEEM, thêm số thứ tự hồ sơ &  & 0,880 \\
+		\bottomrule
+	\end{tabular}
+
+	\vspace{0.2cm}
+	\begin{itemize}
+		\item deepNoC: học trước trên 90.000 hồ sơ mô phỏng, rồi tinh chỉnh trên hồ sơ thật \cite{deepnoc}.
+		\item TAWSEEM chỉ gần số công bố khi có số thứ tự hồ sơ; hồ sơ xếp theo NoC nên số này gần như cho biết đáp án. Có thể bài bị lộ nhãn, nhưng chưa thể khẳng định vì không có mã nguồn \cite{tawseem}.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Trên người mới, mạng chỉ học mô phỏng đứng đầu}
+	\centering
+	\includegraphics[width=0.8\textwidth,height=0.56\textheight,keepaspectratio]{fig_sota.png}
+
+	\begin{itemize}
+		\item Tính trên mọi hồ sơ: chỉ học mô phỏng 0,694, hơn MAC và DeepSets có ý nghĩa thống kê. Bản đầy đủ 0,644, chưa hơn có ý nghĩa.
+		\item Tinh chỉnh trên hồ sơ thật làm tăng điểm với người đã gặp nhưng giảm với người mới: dấu hiệu học thuộc.
+	\end{itemize}
+\end{frame}
+
 \section{Kết luận}
 \hustsectionpage{PHẦN 5: KẾT LUẬN}
 
 \begin{frame}{Kết luận}
 	\begin{enumerate}
-		\item \textbf{Chưa có người thắng rõ ràng.} DeepSets 0,613, MAC 0,596; khác biệt chưa có ý nghĩa thống kê.
+		\item \textbf{Học trên mô phỏng cho kết quả tốt nhất.} deepNoC chỉ học mô phỏng đạt 0,694; tinh chỉnh như bài gốc còn 0,644.
+		\item \textbf{Chỉ học hồ sơ thật thì chưa có người thắng.} DeepSets 0,613, MAC 0,596.
 		\item \textbf{Cách chia dữ liệu quyết định kết luận.} Mạng tốt nhất trên người quen lại kém nhất trên người mới.
 		\item \textbf{MAC và DeepSets bổ sung cho nhau.} Mỗi bên mạnh ở những lớp khác nhau.
-		\item \textbf{Chưa thay được chuyên gia.} Trên hỗn hợp, phương pháp tốt nhất chỉ đúng khoảng 54\%.
+		\item \textbf{Chưa thay được chuyên gia.} Trên hỗn hợp, phương pháp tốt nhất chỉ đúng khoảng 62\%.
 	\end{enumerate}
 \end{frame}
 
@@ -131,7 +162,7 @@
 			\begin{block}{Hạn chế}
 				\begin{itemize}
 					\item Hỗn hợp chỉ đến từ 30 bộ người.
-					\item deepNoC là bản rút gọn, không học trước.
+					\item SOTA dựng lại từ bài báo, deepNoC có vài phần thay thế.
 					\item Phần kiểm định trong chưa tách theo từng người.
 				\end{itemize}
 			\end{block}
@@ -140,7 +171,7 @@
 			\begin{block}{Hướng tiếp theo}
 				\begin{itemize}
 					\item Kết hợp MAC với DeepSets.
-					\item Học trước trên hồ sơ mô phỏng, đánh giá trên dữ liệu thật.
+					\item Học trước DeepSets trên cùng hồ sơ mô phỏng.
 					\item Kiểm chứng trên bộ kit hoặc phòng thí nghiệm khác.
 				\end{itemize}
 			\end{block}

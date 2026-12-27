@@ -59,6 +59,15 @@ python scripts/05_run_cv.py --protocol donor group random
 python scripts/05_run_cv.py --protocol donor group random --models majority mac_raw
 python scripts/05_run_cv.py --protocol group --models deepsets_allele deepsets_noheight deepsets_mean deepnoc_noaux
 python scripts/05_run_cv.py --protocol sets2 sets4 --models deepsets deepnoc rf
+python scripts/05_run_cv.py --protocol donor --models tree
+python scripts/05b_pretrain_deepnoc.py
+python scripts/05c_tawseem_goc.py --protocol paper
+python scripts/05c_tawseem_goc.py --protocol donor
+python scripts/05d_deepnoc_goc.py --protocol pretrained
+python scripts/05d_deepnoc_goc.py --protocol paper
+python scripts/05d_deepnoc_goc.py --protocol donor
+python scripts/05e_paper_split.py --models mac lda rf cnn1d tawseem deepnoc deepsets tree
+python scripts/06b_sota_compare.py
 python scripts/06_evaluate.py
 python scripts/07_analyze.py
 python scripts/07b_training_curves.py
